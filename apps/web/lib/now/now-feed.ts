@@ -1,0 +1,203 @@
+/**
+ * Classifies tasks for the Now screen: what needs the user, what to review, and what is running.
+ * Pure functions only, so the hook and the tests share one source of truth.
+ */
+import type { TaskPendingAction, TaskSessionState, TaskState } from "@/lib/types/http";
+import type { TaskStatusSummary } from "@/lib/types/task-status-summary";
+
+/** The task fields the Now screen reads from a sidebar query entry. */
+export type NowTask = {
+  id: string;
+  title: string;
+  state: TaskState;
+  workflow_id: string;
+  workflow_step_id: string;
+  updated_at: string;
+  created_at?: string;
+  primary_session_id?: string | null;
+  primary_session_state?: TaskSessionState | null;
+  primary_session_pending_action?: TaskPendingAction | null;
+  task_pending_action?: TaskPendingAction | null;
+  session_count?: number;
+  active_subagent_count?: number;
+  repositories?: Array<{ repository_id: string }>;
+  status_summary?: TaskStatusSummary | null;
+};
+
+export type NowBucket = "needs" | "review" | "running" | "rest";
+
+export type NowReason =
+  | "approval"
+  | "question"
+  | "failed"
+  | "review"
+  | "running"
+  | "queued"
+  | "quota";
+
+export type NowItem = {
+  task: NowTask;
+  bucket: NowBucket;
+  reason: NowReason | null;
+  /** The 1-line text under the title: an error, a question hint, or live activity. */
+  preview: string;
+  /** When the current state began, used for "waiting 14m" and sort order. */
+  since: string;
+  unread: boolean;
+  repoId: string | null;
+};
+
+export type NowFeed = {
+  needs: NowItem[];
+  review: NowItem[];
+  running: NowItem[];
+  restCount: number;
+};
+
+const LIVE_STATES: ReadonlySet<string> = new Set(["RUNNING", "STARTING"]);
+const RESTING_TASK_STATES: ReadonlySet<string> = new Set(["COMPLETED", "CANCELLED", "TODO", "CREATED"]);
+
+/**
+ * Returns the newest error preview on the task, or null when it has none.
+ */
+function errorPreview(summary: TaskStatusSummary | null | undefined): string | null {
+  const err = summary?.active_error ?? summary?.task_error ?? summary?.turn_error ?? null;
+  return err ? err.preview || "Failed" : null;
+}
+
+/**
+ * Picks the timestamp the task's current state started at, falling back to its last update.
+ */
+function stateSince(task: NowTask): string {
+  const s = task.status_summary;
+  return s?.last_activity_at ?? s?.updated_at ?? task.updated_at;
+}
+
+/**
+ * Formats a short running-activity line from the summary, e.g. "generating · 2 subagents".
+ */
+function activityLine(task: NowTask): string {
+  const s = task.status_summary;
+  const parts: string[] = [];
+  if (s?.foreground_activity) parts.push(s.foreground_activity === "generating" ? "Working" : "Background work");
+  const subs = s?.active_subagent_count ?? task.active_subagent_count ?? 0;
+  if (subs > 0) parts.push(`${subs} subagent${subs === 1 ? "" : "s"}`);
+  return parts.join(" · ") || "Working";
+}
+
+/**
+ * Formats the review preview from git stats, e.g. "3 files · +40 −2", or a plain fallback.
+ */
+function reviewLine(task: NowTask): string {
+  const g = task.status_summary?.git;
+  if (!g?.changed_files) return "Finished, ready to read";
+  return `${g.changed_files} file${g.changed_files === 1 ? "" : "s"} · +${g.additions ?? 0} −${g.deletions ?? 0}`;
+}
+
+type Verdict = Pick<NowItem, "bucket" | "reason" | "preview">;
+
+/**
+ * Decides the bucket for a task that waits on the user, or returns null when it does not.
+ */
+function needsVerdict(task: NowTask): Verdict | null {
+  const pending = task.primary_session_pending_action ?? task.task_pending_action ?? null;
+  if (pending === "permission") return { bucket: "needs", reason: "approval", preview: "Wants permission to continue" };
+  if (pending === "clarification") return { bucket: "needs", reason: "question", preview: "Asked you a question" };
+  const err = errorPreview(task.status_summary);
+  if (err || task.primary_session_state === "FAILED") {
+    return { bucket: "needs", reason: "failed", preview: err ?? "Session failed" };
+  }
+  return null;
+}
+
+/**
+ * Decides the bucket for a task with live, queued or quota-parked work, or returns null.
+ */
+function runningVerdict(task: NowTask): Verdict | null {
+  const s = task.status_summary;
+  if (s?.quota_wait) {
+    const at = new Date(s.quota_wait.deadline);
+    const hhmm = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    return { bucket: "running", reason: "quota", preview: `Usage limit, retries at ${hhmm}` };
+  }
+  if (s?.has_running_session || LIVE_STATES.has(task.primary_session_state ?? "")) {
+    return { bucket: "running", reason: "running", preview: activityLine(task) };
+  }
+  if (s?.launch_queue) {
+    const cap = s.launch_queue.capacity;
+    const slots = cap ? ` (${cap.in_use}/${cap.limit} slots busy)` : "";
+    return { bucket: "running", reason: "queued", preview: `Queued${slots}` };
+  }
+  return null;
+}
+
+/**
+ * Classifies 1 task into its Now bucket with a reason label and preview line.
+ */
+export function classifyTask(task: NowTask): NowItem {
+  const verdict: Verdict = needsVerdict(task) ??
+    runningVerdict(task) ??
+    (task.state === "REVIEW" || (!RESTING_TASK_STATES.has(task.state) && (task.session_count ?? 0) > 0)
+      ? { bucket: "review", reason: "review", preview: reviewLine(task) }
+      : { bucket: "rest", reason: null, preview: "" });
+  return {
+    task,
+    ...verdict,
+    since: stateSince(task),
+    unread: (task.status_summary?.unread_session_ids?.length ?? 0) > 0,
+    repoId: task.repositories?.[0]?.repository_id ?? null,
+  };
+}
+
+/**
+ * Returns the epoch milliseconds of an ISO timestamp, or 0 when it does not parse.
+ */
+function ms(iso: string): number {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/**
+ * Groups tasks into the Now feed. Needs-you sorts oldest wait first, review newest first,
+ * running longest first, and an optional repo filter narrows every band.
+ */
+export function buildNowFeed(tasks: NowTask[], repoFilter: string | null = null): NowFeed {
+  const feed: NowFeed = { needs: [], review: [], running: [], restCount: 0 };
+  for (const task of tasks) {
+    const item = classifyTask(task);
+    if (repoFilter && item.repoId !== repoFilter) continue;
+    if (item.bucket === "rest") feed.restCount++;
+    else feed[item.bucket].push(item);
+  }
+  feed.needs.sort((a, b) => ms(a.since) - ms(b.since));
+  feed.review.sort((a, b) => Number(b.unread) - Number(a.unread) || ms(b.since) - ms(a.since));
+  feed.running.sort((a, b) => ms(a.since) - ms(b.since));
+  return feed;
+}
+
+/**
+ * Counts active (non-rest) items per repository, for the project filter chips.
+ */
+export function countByRepo(tasks: NowTask[]): Map<string, { active: number; needs: number }> {
+  const counts = new Map<string, { active: number; needs: number }>();
+  for (const task of tasks) {
+    const item = classifyTask(task);
+    if (item.bucket === "rest" || !item.repoId) continue;
+    const c = counts.get(item.repoId) ?? { active: 0, needs: 0 };
+    c.active++;
+    if (item.bucket === "needs") c.needs++;
+    counts.set(item.repoId, c);
+  }
+  return counts;
+}
+
+/**
+ * Formats a compact age like "now", "4m", "2h" or "3d" from an ISO timestamp to the given time.
+ */
+export function shortAge(iso: string, now: number = Date.now()): string {
+  const mins = Math.max(0, Math.floor((now - ms(iso)) / 60000));
+  if (mins < 1) return "now";
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+}

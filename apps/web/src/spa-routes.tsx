@@ -92,6 +92,30 @@ const SettingsRoutes = lazy(() =>
 );
 // Threads mounts a live chat panel per column, so it stays off the initial
 // bundle for the boards and lists that never open it.
+// The Now screen is the home page: what needs me, what to review, what is running.
+const NowPageClient = lazy(() =>
+  import("@/app/now/now-page-client").then((mod) => ({ default: mod.NowPageClient })),
+);
+type AttentionRoute = Extract<SpaRoute, { kind: "needsYouInbox" | "now" }>;
+
+/**
+ * Reports whether a route is 1 of the 2 attention pages, Now or the Needs-you inbox.
+ */
+function isAttentionRoute(route: SpaRoute): route is AttentionRoute {
+  return route.kind === "needsYouInbox" || route.kind === "now";
+}
+
+/**
+ * Renders the 2 attention pages: the Now home and the Needs-you inbox.
+ */
+function renderAttentionRoute(route: AttentionRoute, needsYouInboxEnabled: boolean) {
+  if (route.kind === "needsYouInbox") return <NeedsYouInboxRoute enabled={needsYouInboxEnabled} />;
+  return (
+    <Suspense fallback={<RouteLoading routeNameKey="sidebar:home" />}>
+      <NowPageClient />
+    </Suspense>
+  );
+}
 const ThreadsPageClient = lazy(() =>
   import("@/app/threads/threads-page-client").then((mod) => ({
     default: mod.ThreadsPageClient,
@@ -137,6 +161,7 @@ export type SpaRoute =
       view: "needs-you" | "queue";
     }
   | { kind: "needsYouInbox" }
+  | { kind: "now" }
   | { kind: "integratedControl" }
   | { kind: "settings"; pathname: string }
   | { kind: "office"; pathname: string }
@@ -154,6 +179,7 @@ type DataBackedSpaRoute = Exclude<
       | "canvasSettings"
       | "coordinator"
       | "needsYouInbox"
+      | "now"
       | "integratedControl"
       | "settings"
       | "office"
@@ -202,8 +228,18 @@ export function resolveSpaRoute(
     resolveCoordinatorRoute(normalized, options.coordinatorEnabled === true) ??
     resolveNestedRoute(normalized) ??
     resolvePluginRoute(normalized) ??
+    resolveNowRoute(normalized, searchParams) ??
     resolveKanbanRoute(searchParams)
   );
+}
+
+/**
+ * Resolves the Now home: "/now", or a bare "/" with no board or task parameters. The board
+ * stays reachable at "/board" and at "/" with any query string.
+ */
+function resolveNowRoute(normalized: string, searchParams: URLSearchParams): SpaRoute | null {
+  if (normalized === "/now") return { kind: "now" };
+  return normalized === "/" && searchParams.toString() === "" ? { kind: "now" } : null;
 }
 
 // The destination resolves only where the flag is enabled; disabled falls
@@ -406,9 +442,7 @@ function StandardSpaRoutes({
   if (route.kind === "canvas" || route.kind === "canvasSettings") {
     return <CanvasRoute route={route} enabled={canvasesEnabled} />;
   }
-  if (route.kind === "needsYouInbox") {
-    return <NeedsYouInboxRoute enabled={needsYouInboxEnabled} />;
-  }
+  if (isAttentionRoute(route)) return renderAttentionRoute(route, needsYouInboxEnabled);
   if (route.kind === "coordinator") {
     return (
       <CoordinatorRoute
