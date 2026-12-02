@@ -21,28 +21,31 @@ export type NowFeedState = {
 };
 
 /**
- * Schedules repeated loads at a visibility-dependent interval and reloads on focus.
+ * Schedules repeated loads at a visibility-dependent interval and reloads on focus. Each restart
+ * bumps a generation so an older loop stops instead of running beside the new one.
  */
 function usePolling(load: () => Promise<void>, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let stopped = false;
-    const tick = async () => {
+    let gen = 0;
+    const tick = async (mine: number) => {
       await load();
-      if (stopped) return;
-      timer = setTimeout(tick, document.hidden ? HIDDEN_POLL_MS : VISIBLE_POLL_MS);
+      if (mine !== gen) return;
+      timer = setTimeout(() => void tick(mine), document.hidden ? HIDDEN_POLL_MS : VISIBLE_POLL_MS);
+    };
+    const restart = () => {
+      clearTimeout(timer);
+      void tick(++gen);
     };
     const onWake = () => {
-      if (document.hidden) return;
-      clearTimeout(timer);
-      void tick();
+      if (!document.hidden) restart();
     };
-    void tick();
+    restart();
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", onWake);
     return () => {
-      stopped = true;
+      gen++;
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("focus", onWake);
@@ -76,7 +79,7 @@ export function useNowFeed(): NowFeedState {
       setRepos(rs);
       setStatus("ready");
     } catch (err) {
-      if (!ctl.signal.aborted) setStatus((prev) => (prev === "ready" ? prev : "error"));
+      if (!ctl.signal.aborted) setStatus("error");
       if (!(err instanceof DOMException)) console.warn("Now feed load failed", err);
     }
   }, [workspaceId]);

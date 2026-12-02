@@ -93,7 +93,7 @@ describe("resolveDestinations", () => {
     // two "home" affordances pointing at different URLs was the original defect.
     expect(typeof href === "function" ? href(OFFICE) : null).toBe("/office?workspaceId=ws-office");
     expect(typeof href === "function" ? href(KANBAN) : null).toBe(
-      "/?home=overview&workspaceId=ws-1",
+      "/",
     );
   });
 

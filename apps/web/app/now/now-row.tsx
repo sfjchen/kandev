@@ -18,6 +18,7 @@ import {
 } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { Textarea } from "@kandev/ui/textarea";
+import TaskLink from "@/components/routing/task-link";
 import { cn } from "@/lib/utils";
 import { shortAge, type NowItem, type NowReason } from "@/lib/now/now-feed";
 
@@ -27,6 +28,7 @@ const LOOK: Record<NowReason, ReasonLook> = {
   approval: { icon: IconShieldCheck, label: "Approval", tone: "text-warning", bar: "bg-warning" },
   question: { icon: IconMessageQuestion, label: "Question", tone: "text-warning", bar: "bg-warning" },
   failed: { icon: IconAlertTriangle, label: "Failed", tone: "text-destructive", bar: "bg-destructive" },
+  blocked: { icon: IconAlertTriangle, label: "Blocked", tone: "text-warning", bar: "bg-warning" },
   review: { icon: IconEye, label: "Review", tone: "text-info", bar: "bg-info" },
   running: { icon: IconLoader2, label: "Running", tone: "text-running", bar: "bg-running", spin: true },
   queued: { icon: IconClock, label: "Queued", tone: "text-muted-foreground", bar: "bg-muted-foreground" },
@@ -64,7 +66,6 @@ type RowProps = {
   focused: boolean;
   replyOpen: boolean;
   now: number;
-  onOpen: () => void;
   onDone: () => void;
   onToggleReply: (open: boolean) => void;
   onReply: (text: string) => Promise<void>;
@@ -72,13 +73,15 @@ type RowProps = {
 };
 
 /**
- * Shows the inline reply box; Enter sends, Shift+Enter adds a line, Escape closes.
+ * Shows the inline reply box. With a keyboard, Enter sends and Shift+Enter adds a line; on touch
+ * screens Enter adds a line and the button sends. Escape closes. 16px text avoids iOS focus zoom.
  */
 function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<void>; onClose: () => void }) {
   const { t } = useTranslation("now");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   useEffect(() => ref.current?.focus(), []);
 
   const submit = async () => {
@@ -95,7 +98,7 @@ function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<voi
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     e.stopPropagation();
     if (e.key === "Escape") onClose();
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !coarse) {
       e.preventDefault();
       void submit();
     }
@@ -109,7 +112,7 @@ function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<voi
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKey}
         placeholder={t("replyPlaceholder")}
-        className="max-h-40 min-h-9 flex-1 resize-none text-sm"
+        className="max-h-40 min-h-9 flex-1 resize-none text-base sm:text-sm"
         aria-label={t("replyLabel")}
       />
       <Button size="icon-lg" onClick={() => void submit()} disabled={busy || !text.trim()} aria-label={t("sendReply")}>
@@ -182,7 +185,7 @@ function RowMeta({ item, repoName, look, now }: { item: NowItem; repoName: strin
  */
 export function NowRow(props: RowProps) {
   const { t } = useTranslation("now");
-  const { item, repoName, focused, replyOpen, now, onOpen, onFocus } = props;
+  const { item, repoName, focused, replyOpen, now, onFocus } = props;
   const look = LOOK[item.reason ?? "review"];
   const Icon = look.icon;
   const compact = item.bucket === "running";
@@ -196,33 +199,32 @@ export function NowRow(props: RowProps) {
       )}
     >
       <span aria-hidden className={cn("absolute inset-y-2 left-0 w-0.5 rounded-full", look.bar, compact && "opacity-40")} />
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={onOpen}
-        onFocus={onFocus}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget === e.target && onOpen()}
-        className="flex cursor-pointer items-start gap-3 outline-none"
-      >
-        <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", look.tone, look.spin && "motion-safe:animate-spin")} />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2">
-            <span className={cn("truncate text-sm", item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium")}>
-              {item.task.title}
-            </span>
-            {item.unread && <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />}
-            {compact && (
-              <span className="flex min-w-0 shrink-[3] items-baseline gap-2">
-                <RowMeta item={item} repoName={repoName} look={look} now={now} />
+      <div className="flex items-start gap-3">
+        <TaskLink
+          taskId={item.task.id}
+          onFocus={onFocus}
+          className="flex min-w-0 flex-1 items-start gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+        >
+          <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", look.tone, look.spin && "motion-safe:animate-spin")} />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline gap-2">
+              <span className={cn("truncate text-sm", item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium")}>
+                {item.task.title}
               </span>
+              {item.unread && <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />}
+              {compact && (
+                <span className="flex min-w-0 shrink-[3] items-baseline gap-2">
+                  <RowMeta item={item} repoName={repoName} look={look} now={now} />
+                </span>
+              )}
+            </div>
+            {!compact && (
+              <div className="mt-0.5 flex min-w-0 items-center gap-2">
+                <RowMeta item={item} repoName={repoName} look={look} now={now} />
+              </div>
             )}
           </div>
-          {!compact && (
-            <div className="mt-0.5 flex min-w-0 items-center gap-2">
-              <RowMeta item={item} repoName={repoName} look={look} now={now} />
-            </div>
-          )}
-        </div>
+        </TaskLink>
         <RowActions {...props} />
       </div>
       {replyOpen && <ReplyBox onReply={props.onReply} onClose={() => props.onToggleReply(false)} />}
