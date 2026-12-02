@@ -56,6 +56,13 @@ describe("classifyTask", () => {
     expect(quota.reason).toBe("quota");
   });
 
+  it("prefers live work over a stale error and flags failed or blocked tasks", () => {
+    const stale = { revision: 1, updated_at: T0, turn_error: { stamp: "x", occurred_at: T0, preview: "old" } };
+    expect(classifyTask(task({ primary_session_state: "RUNNING", status_summary: stale })).bucket).toBe("running");
+    expect(classifyTask(task({ state: "FAILED", session_count: 0 })).reason).toBe("failed");
+    expect(classifyTask(task({ state: "BLOCKED" })).reason).toBe("blocked");
+  });
+
   it("sends finished work to review and backlog or done to rest", () => {
     expect(classifyTask(task({ state: "REVIEW", primary_session_state: "WAITING_FOR_INPUT" })).bucket).toBe("review");
     expect(classifyTask(task({ state: "TODO", session_count: 0 })).bucket).toBe("rest");

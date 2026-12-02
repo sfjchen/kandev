@@ -37,7 +37,7 @@ describe("useHomeAffordance", () => {
     const { result } = renderHook(() => useHomeAffordance());
 
     expect(result.current.mode).toBe("phone");
-    expect(result.current.href).toBe("/?home=overview&workspaceId=ws-1");
+    expect(result.current.href).toBe("/");
   });
 
   it("uses saved Threads for both phone and settings Home", () => {
