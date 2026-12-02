@@ -33,7 +33,8 @@ export class KanbanPage {
   }
 
   async goto(workflowId?: string) {
-    const path = workflowId ? `/?workflowId=${encodeURIComponent(workflowId)}` : "/";
+    // A bare "/" is the Now screen in this fork, so the board needs its explicit overview URL.
+    const path = workflowId ? `/?workflowId=${encodeURIComponent(workflowId)}` : "/?home=overview";
     await this.page.goto(path);
     await this.board.waitFor({ state: "visible" });
   }
