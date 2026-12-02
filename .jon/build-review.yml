@@ -1,0 +1,82 @@
+version: 1
+type: kandev_workflow
+workflows:
+  - name: Build + review
+    description: Claude builds, a second model reviews the diff blind, then it waits for me.
+    steps:
+      - name: Backlog
+        position: 0
+        color: bg-neutral-400
+        events:
+          on_turn_start:
+            - type: move_to_next
+        is_start_step: false
+        show_in_command_panel: false
+        allow_manual_move: true
+      - name: Build
+        position: 1
+        color: bg-blue-500
+        prompt: |
+          {{task_prompt}}
+
+          If the file named by `echo "$(git rev-parse --git-dir)/kandev-review.md"` exists, a second model reviewed your
+          last diff there. Check each finding against the code, fix the real ones, and say in 1 line per finding what you
+          did. Commit your own changes with explicit paths before you finish.
+        events:
+          on_enter:
+            - type: auto_start_agent
+          on_turn_complete:
+            - type: move_to_next
+        is_start_step: true
+        show_in_command_panel: true
+        allow_manual_move: true
+        profile_session_start_policy: reuse
+        profile_session_end_policy: park
+      - name: AI review
+        position: 2
+        color: bg-purple-500
+        prompt: |
+          You are an independent reviewer. Another agent worked on this task:
+
+          {{task_prompt}}
+
+          Review only what changed on this branch: run `git log --oneline @{upstream}.. 2>/dev/null || git log --oneline -10`
+          and `git diff $(git merge-base HEAD origin/HEAD 2>/dev/null || echo HEAD~1)` plus `git status`. Form your own view
+          before reading any commit messages' reasoning. Look for bugs, broken edge cases, missing tests, security issues and
+          anything the task asked for that is missing. Do not edit any tracked file, commit, push or open a PR.
+          Write your findings, most severe first, 1 line each with file:line, to the file named by
+          `echo "$(git rev-parse --git-dir)/kandev-review.md"` (overwrite it). Write "No findings" if there are none.
+          Then reply with the same list.
+        events:
+          on_enter:
+            - type: auto_start_agent
+          on_turn_complete:
+            - type: move_to_next
+        is_start_step: false
+        show_in_command_panel: true
+        allow_manual_move: true
+        profile_session_start_policy: new
+        profile_session_end_policy: complete
+      - name: Review
+        position: 3
+        color: bg-yellow-500
+        events:
+          on_turn_start:
+            - type: move_to_step
+              config:
+                step_position: 1
+        is_start_step: false
+        show_in_command_panel: true
+        allow_manual_move: true
+      - name: Done
+        position: 4
+        color: bg-green-500
+        events:
+          on_turn_start:
+            - type: move_to_step
+              config:
+                step_position: 1
+        is_start_step: false
+        show_in_command_panel: false
+        allow_manual_move: true
+        complete_task_on_enter: true
