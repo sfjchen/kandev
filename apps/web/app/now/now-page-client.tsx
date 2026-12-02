@@ -1,0 +1,289 @@
+/**
+ * The Now screen: 1 glanceable page with what needs the user first, then finished work to
+ * review, then a compact list of running agents. Everything else stays behind the Board link.
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { IconCircleCheck, IconLayoutKanban } from "@tabler/icons-react";
+import { Button } from "@kandev/ui/button";
+import { PageShell } from "@/components/page-shell";
+import { useToast } from "@/components/toast-provider";
+import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
+import { useRouter } from "@/lib/routing/client-router";
+import { linkToTask } from "@/lib/links";
+import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
+import { buildNowFeed, countByRepo, type NowItem } from "@/lib/now/now-feed";
+import { cn } from "@/lib/utils";
+import { NowRow, projectHue } from "./now-row";
+
+const FILTER_KEY = "kandev.now.repoFilter";
+const BOARD_HREF = "/board";
+
+/**
+ * Returns the current time, refreshed every 30 s so relative ages stay current.
+ */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+/**
+ * Mirrors the needs-you count into the tab title and the home-screen app badge.
+ */
+function useAttentionBadge(count: number) {
+  useEffect(() => {
+    document.title = count > 0 ? `(${count}) Now · Kandev` : "Now · Kandev";
+    const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+    if (count > 0) void nav.setAppBadge?.(count).catch(() => {});
+    else void nav.clearAppBadge?.().catch(() => {});
+  }, [count]);
+}
+
+type KeyActions = {
+  items: NowItem[];
+  focus: number;
+  setFocus: (i: number) => void;
+  open: (item: NowItem) => void;
+  done: (item: NowItem) => void;
+  toggleReply: (item: NowItem) => void;
+  board: () => void;
+};
+
+/**
+ * Binds j/k (or arrows) to move, Enter to open, r to reply, e to mark done and b for the board.
+ */
+function useNowKeys({ items, focus, setFocus, open, done, toggleReply, board }: KeyActions) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, [contenteditable=true]")) return;
+      const cur = items[focus];
+      const acts: Record<string, () => void> = {
+        j: () => setFocus(Math.min(items.length - 1, focus + 1)),
+        ArrowDown: () => setFocus(Math.min(items.length - 1, focus + 1)),
+        k: () => setFocus(Math.max(0, focus - 1)),
+        ArrowUp: () => setFocus(Math.max(0, focus - 1)),
+        Enter: () => cur && open(cur),
+        o: () => cur && open(cur),
+        r: () => cur && toggleReply(cur),
+        e: () => cur?.bucket === "review" && done(cur),
+        b: board,
+      };
+      const act = acts[e.key];
+      if (!act) return;
+      e.preventDefault();
+      act();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [items, focus, setFocus, open, done, toggleReply, board]);
+}
+
+type Chip = { id: string | null; name: string; active: number; needs: number };
+
+/**
+ * Renders the project filter strip; a project's needs-you count shows in amber.
+ */
+function FilterChips({ chips, value, onChange }: { chips: Chip[]; value: string | null; onChange: (id: string | null) => void }) {
+  const { t } = useTranslation("now");
+  if (chips.length <= 2) return null;
+  return (
+    <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      {chips.map((c) => (
+        <button
+          key={c.id ?? "all"}
+          type="button"
+          onClick={() => onChange(c.id)}
+          aria-pressed={value === c.id}
+          className={cn(
+            "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-150",
+            value === c.id ? "border-foreground/20 bg-foreground/5 text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60",
+          )}
+        >
+          {c.id && <span aria-hidden className="size-1.5 rounded-full" style={{ background: `oklch(0.68 0.13 ${projectHue(c.name)})` }} />}
+          {c.id ? c.name : t("all")}
+          <span className="tabular-nums opacity-70">{c.active}</span>
+          {c.needs > 0 && <span className="tabular-nums font-semibold text-warning">{c.needs}!</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Renders a titled band of rows, or nothing when it is empty.
+ */
+function Band({ title, count, tone, children }: { title: string; count: number; tone?: string; children: React.ReactNode }) {
+  if (count === 0) return null;
+  return (
+    <section className="space-y-0.5">
+      <h2 className="flex items-center gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className={tone}>{title}</span>
+        <span className="tabular-nums">{count}</span>
+      </h2>
+      <ul className="space-y-0.5">{children}</ul>
+    </section>
+  );
+}
+
+/**
+ * Shows the calm empty state that replaces the needs-you band when nothing waits on the user.
+ */
+function AllClear({ running }: { running: number }) {
+  const { t } = useTranslation("now");
+  return (
+    <div className="flex items-center gap-2 rounded-md px-3 py-3 text-sm text-muted-foreground">
+      <IconCircleCheck className="size-4 text-success" aria-hidden />
+      <span>{running > 0 ? t("nothingNeedsYouRunning", { count: running }) : t("nothingNeedsYou")}</span>
+    </div>
+  );
+}
+
+/**
+ * Builds the project chips: "All" first, then projects with active work, busiest first.
+ */
+function useChips(tasks: Parameters<typeof countByRepo>[0], repos: Map<string, string>): Chip[] {
+  return useMemo(() => {
+    const counts = countByRepo(tasks);
+    const total = [...counts.values()].reduce((n, c) => n + c.active, 0);
+    const list: Chip[] = [...counts.entries()]
+      .map(([id, c]) => ({ id, name: repos.get(id) ?? "repo", ...c }))
+      .sort((a, b) => b.needs - a.needs || b.active - a.active);
+    return [{ id: null, name: "All", active: total, needs: list.reduce((n, c) => n + c.needs, 0) }, ...list];
+  }, [tasks, repos]);
+}
+
+/**
+ * Wraps the feed's actions with toasts and navigation for the page.
+ */
+function useRowActions(feed: ReturnType<typeof useNowFeed>) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [replyFor, setReplyFor] = useState<string | null>(null);
+  const open = useCallback((item: NowItem) => router.push(linkToTask(item.task.id)), [router]);
+  const board = useCallback(() => router.push(BOARD_HREF), [router]);
+  const done = useCallback(
+    (item: NowItem) => {
+      feed.done(item.task).then(
+        () => toast({ title: `Done: ${item.task.title}`, variant: "success" }),
+        (err: unknown) => toast({ title: "Could not mark done", description: String(err), variant: "error" }),
+      );
+    },
+    [feed, toast],
+  );
+  const reply = useCallback(
+    async (item: NowItem, text: string) => {
+      try {
+        await feed.reply(item.task, text);
+        toast({ title: "Reply sent", variant: "success" });
+      } catch (err) {
+        toast({ title: "Could not send reply", description: String(err), variant: "error" });
+        throw err;
+      }
+    },
+    [feed, toast],
+  );
+  const toggleReply = useCallback((item: NowItem) => setReplyFor((cur) => (cur === item.task.id ? null : item.task.id)), []);
+  return { open, board, done, reply, replyFor, setReplyFor, toggleReply };
+}
+
+/**
+ * Summarizes the bands in 1 short line, e.g. "2 need you · 1 to review · 3 running".
+ */
+function summaryLine(view: ReturnType<typeof buildNowFeed>): string {
+  const parts = [
+    view.needs.length && `${view.needs.length} need${view.needs.length === 1 ? "s" : ""} you`,
+    view.review.length && `${view.review.length} to review`,
+    view.running.length && `${view.running.length} running`,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
+
+/**
+ * Shows the backlog count, the board link and the keyboard hints.
+ */
+function Footer({ rest, onBoard }: { rest: number; onBoard: () => void }) {
+  const { t } = useTranslation("now");
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-3 pt-3 text-xs text-muted-foreground">
+      <button type="button" onClick={onBoard} className="hover:text-foreground">
+        {t("restLink", { count: rest })}
+      </button>
+      <span className="hidden font-mono text-[11px] sm:inline">{t("keysHint")}</span>
+    </footer>
+  );
+}
+
+/**
+ * Renders the Now page.
+ */
+export function NowPageClient() {
+  const { t } = useTranslation("now");
+  const feed = useNowFeed();
+  const now = useNow();
+  const [repoFilter, setRepoFilter] = useState<string | null>(() => getLocalStorage<string | null>(FILTER_KEY, null));
+  const chips = useChips(feed.tasks, feed.repos);
+  const view = useMemo(() => buildNowFeed(feed.tasks, repoFilter), [feed.tasks, repoFilter]);
+  const flat = useMemo(() => [...view.needs, ...view.review, ...view.running], [view]);
+  const [focus, setFocus] = useState(0);
+  const acts = useRowActions(feed);
+  const allNeeds = useMemo(() => buildNowFeed(feed.tasks).needs.length, [feed.tasks]);
+  useAttentionBadge(allNeeds);
+  useNowKeys({ items: flat, focus, setFocus, ...acts });
+  useEffect(() => setFocus((f) => Math.min(f, Math.max(0, flat.length - 1))), [flat.length]);
+
+  const pickFilter = (id: string | null) => {
+    setRepoFilter(id);
+    setLocalStorage(FILTER_KEY, id);
+  };
+  const row = (item: NowItem) => {
+    const idx = flat.indexOf(item);
+    return (
+      <NowRow
+        key={item.task.id}
+        item={item}
+        repoName={item.repoId ? (feed.repos.get(item.repoId) ?? null) : null}
+        focused={idx === focus}
+        replyOpen={acts.replyFor === item.task.id}
+        now={now}
+        onOpen={() => acts.open(item)}
+        onDone={() => acts.done(item)}
+        onToggleReply={(open) => acts.setReplyFor(open ? item.task.id : null)}
+        onReply={(text) => acts.reply(item, text)}
+        onFocus={() => setFocus(idx)}
+      />
+    );
+  };
+
+  return (
+    <PageShell
+      title={t("title")}
+      subtitle={feed.status === "error" ? t("offline") : summaryLine(view) || t("allQuiet")}
+      actions={
+        <Button variant="ghost" size="lg" onClick={acts.board} title={t("boardHint")}>
+          <IconLayoutKanban /> <span className="hidden sm:inline">{t("board")}</span>
+        </Button>
+      }
+    >
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-2 pb-24 pt-3 sm:px-6 sm:pt-6">
+        <FilterChips chips={chips} value={repoFilter} onChange={pickFilter} />
+        {feed.status === "loading" ? (
+          <div className="px-3 text-sm text-muted-foreground">{t("loading")}</div>
+        ) : (
+          <>
+            {view.needs.length === 0 ? <AllClear running={view.running.length} /> : (
+              <Band title={t("bandNeeds")} count={view.needs.length} tone="text-warning">{view.needs.map(row)}</Band>
+            )}
+            <Band title={t("bandReview")} count={view.review.length} tone="text-info">{view.review.map(row)}</Band>
+            <Band title={t("bandRunning")} count={view.running.length}>{view.running.map(row)}</Band>
+            <Footer rest={view.restCount} onBoard={acts.board} />
+          </>
+        )}
+      </div>
+    </PageShell>
+  );
+}
