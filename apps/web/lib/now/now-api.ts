@@ -14,6 +14,7 @@ type SidebarQueryPage = {
 };
 
 const MAX_PAGES = 5;
+const PAGE_SIZE = 100;
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 /**
@@ -22,10 +23,9 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 export async function fetchNowTasks(workspaceId: string, signal?: AbortSignal): Promise<NowTask[]> {
   const tasks: NowTask[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await fetchJson<SidebarQueryPage>(
-      `/api/v1/workspaces/${workspaceId}/sidebar/query?page=${page}&page_size=100`,
-      { init: { method: "POST", headers: JSON_HEADERS, body: "{}", signal } },
-    );
+    const res = await fetchJson<SidebarQueryPage>(`/api/v1/workspaces/${workspaceId}/sidebar/query`, {
+      init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ page, page_size: PAGE_SIZE }), signal },
+    });
     for (const e of res.entries) if (e.kind === "task" && e.task) tasks.push(e.task);
     if (!res.has_next) break;
   }

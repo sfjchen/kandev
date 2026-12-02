@@ -10,14 +10,13 @@ import { PageShell } from "@/components/page-shell";
 import { useToast } from "@/components/toast-provider";
 import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
 import { useRouter } from "@/lib/routing/client-router";
-import { linkToTask } from "@/lib/links";
+import { linkToTask, linkToTaskOverview } from "@/lib/links";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import { buildNowFeed, countByRepo, type NowItem } from "@/lib/now/now-feed";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
 
 const FILTER_KEY = "kandev.now.repoFilter";
-const BOARD_HREF = "/board";
 
 /**
  * Returns the current time, refreshed every 30 s so relative ages stay current.
@@ -32,9 +31,16 @@ function useNow(): number {
 }
 
 /**
- * Mirrors the needs-you count into the tab title and the home-screen app badge.
+ * Mirrors the needs-you count into the tab title and the home-screen app badge, and restores the
+ * previous title on leaving the page.
  */
 function useAttentionBadge(count: number) {
+  useEffect(() => {
+    const before = document.title;
+    return () => {
+      document.title = before;
+    };
+  }, []);
   useEffect(() => {
     document.title = count > 0 ? `(${count}) Now · Kandev` : "Now · Kandev";
     const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -55,12 +61,15 @@ type KeyActions = {
 
 /**
  * Binds j/k (or arrows) to move, Enter to open, r to reply, e to mark done and b for the board.
+ * Skips typing targets, dialogs, held keys and Enter on links or buttons, which act on their own.
  */
 function useNowKeys({ items, focus, setFocus, open, done, toggleReply, board }: KeyActions) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (e.metaKey || e.ctrlKey || e.altKey || el?.closest("input, textarea, [contenteditable=true]")) return;
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (el?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")) return;
+      if (e.key === "Enter" && el?.closest("button, a")) return;
       const cur = items[focus];
       const acts: Record<string, () => void> = {
         j: () => setFocus(Math.min(items.length - 1, focus + 1)),
@@ -165,7 +174,7 @@ function useRowActions(feed: ReturnType<typeof useNowFeed>) {
   const { toast } = useToast();
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const open = useCallback((item: NowItem) => router.push(linkToTask(item.task.id)), [router]);
-  const board = useCallback(() => router.push(BOARD_HREF), [router]);
+  const board = useCallback(() => router.push(linkToTaskOverview()), [router]);
   const done = useCallback(
     (item: NowItem) => {
       feed.done(item.task).then(
@@ -250,7 +259,6 @@ export function NowPageClient() {
         focused={idx === focus}
         replyOpen={acts.replyFor === item.task.id}
         now={now}
-        onOpen={() => acts.open(item)}
         onDone={() => acts.done(item)}
         onToggleReply={(open) => acts.setReplyFor(open ? item.task.id : null)}
         onReply={(text) => acts.reply(item, text)}

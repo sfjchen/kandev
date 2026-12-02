@@ -30,6 +30,7 @@ export type NowReason =
   | "approval"
   | "question"
   | "failed"
+  | "blocked"
   | "review"
   | "running"
   | "queued"
@@ -97,31 +98,43 @@ function reviewLine(task: NowTask): string {
 type Verdict = Pick<NowItem, "bucket" | "reason" | "preview">;
 
 /**
- * Decides the bucket for a task that waits on the user, or returns null when it does not.
+ * Decides the bucket for a task with a pending permission or question, or returns null.
  */
-function needsVerdict(task: NowTask): Verdict | null {
+function pendingVerdict(task: NowTask): Verdict | null {
   const pending = task.primary_session_pending_action ?? task.task_pending_action ?? null;
   if (pending === "permission") return { bucket: "needs", reason: "approval", preview: "Wants permission to continue" };
   if (pending === "clarification") return { bucket: "needs", reason: "question", preview: "Asked you a question" };
-  const err = errorPreview(task.status_summary);
-  if (err || task.primary_session_state === "FAILED") {
-    return { bucket: "needs", reason: "failed", preview: err ?? "Session failed" };
-  }
   return null;
 }
 
 /**
- * Decides the bucket for a task with live, queued or quota-parked work, or returns null.
+ * Decides the bucket for a failed or blocked task, or returns null when it has no problem.
  */
-function runningVerdict(task: NowTask): Verdict | null {
+function problemVerdict(task: NowTask): Verdict | null {
+  const err = errorPreview(task.status_summary);
+  if (err || task.primary_session_state === "FAILED" || task.state === "FAILED") {
+    return { bucket: "needs", reason: "failed", preview: err ?? "Session failed" };
+  }
+  if (task.state === "BLOCKED") return { bucket: "needs", reason: "blocked", preview: "Blocked" };
+  return null;
+}
+
+/**
+ * Reports whether the task has an agent working right now.
+ */
+function isLive(task: NowTask): boolean {
+  return Boolean(task.status_summary?.has_running_session) || LIVE_STATES.has(task.primary_session_state ?? "");
+}
+
+/**
+ * Decides the bucket for a task parked on a usage limit or queued for a session slot, or returns null.
+ */
+function waitingVerdict(task: NowTask): Verdict | null {
   const s = task.status_summary;
   if (s?.quota_wait) {
     const at = new Date(s.quota_wait.deadline);
     const hhmm = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     return { bucket: "running", reason: "quota", preview: `Usage limit, retries at ${hhmm}` };
-  }
-  if (s?.has_running_session || LIVE_STATES.has(task.primary_session_state ?? "")) {
-    return { bucket: "running", reason: "running", preview: activityLine(task) };
   }
   if (s?.launch_queue) {
     const cap = s.launch_queue.capacity;
@@ -132,21 +145,28 @@ function runningVerdict(task: NowTask): Verdict | null {
 }
 
 /**
- * Classifies 1 task into its Now bucket with a reason label and preview line.
+ * Decides the review bucket: finished work in an active step, or unread output anywhere.
+ */
+function reviewVerdict(task: NowTask, unread: boolean): Verdict | null {
+  const active = !RESTING_TASK_STATES.has(task.state) && (task.session_count ?? 0) > 0;
+  if (task.state !== "REVIEW" && !active && !unread) return null;
+  const preview = task.state === "WAITING_FOR_INPUT" ? "Waiting for your reply" : reviewLine(task);
+  return { bucket: "review", reason: "review", preview };
+}
+
+/**
+ * Classifies 1 task into its Now bucket. Order: a pending question or approval, then live work
+ * (so a stale error does not pin a re-running task), then failures, waits, review and rest.
  */
 export function classifyTask(task: NowTask): NowItem {
-  const verdict: Verdict = needsVerdict(task) ??
-    runningVerdict(task) ??
-    (task.state === "REVIEW" || (!RESTING_TASK_STATES.has(task.state) && (task.session_count ?? 0) > 0)
-      ? { bucket: "review", reason: "review", preview: reviewLine(task) }
-      : { bucket: "rest", reason: null, preview: "" });
-  return {
-    task,
-    ...verdict,
-    since: stateSince(task),
-    unread: (task.status_summary?.unread_session_ids?.length ?? 0) > 0,
-    repoId: task.repositories?.[0]?.repository_id ?? null,
-  };
+  const unread = (task.status_summary?.unread_session_ids?.length ?? 0) > 0 && task.state !== "COMPLETED";
+  const live: Verdict | null = isLive(task) ? { bucket: "running", reason: "running", preview: activityLine(task) } : null;
+  const verdict: Verdict = pendingVerdict(task) ??
+    live ??
+    problemVerdict(task) ??
+    waitingVerdict(task) ??
+    reviewVerdict(task, unread) ?? { bucket: "rest", reason: null, preview: "" };
+  return { task, ...verdict, since: stateSince(task), unread, repoId: task.repositories?.[0]?.repository_id ?? null };
 }
 
 /**

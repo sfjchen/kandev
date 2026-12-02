@@ -21,7 +21,7 @@ describe("Home destination", () => {
       const expected =
         startupPage === "threads"
           ? "/threads?workspace=ws%2F2%26x"
-          : "/?home=overview&workspaceId=ws%2F2%26x";
+          : "/";
       expect(workspaceHomeHref({ id: "ws/2&x" }, startupPage)).toBe(expected);
       expect(homeDestinationHref({ workspaceId: "ws/2&x", inOffice: false, startupPage })).toBe(
         expected,

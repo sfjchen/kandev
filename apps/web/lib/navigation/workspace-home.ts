@@ -2,6 +2,9 @@ import { linkToOfficeHome, linkToTaskOverview, linkToThreads } from "@/lib/links
 import { isOfficeWorkspace, type ModeWorkspace } from "@/lib/state/slices/workspace/selectors";
 import type { StartupPage } from "@/lib/types/http-user-settings";
 
+/** The Now screen: what needs me, what to review, what is running. */
+export const NOW_HREF = "/";
+
 export function resolveHomeHref({
   workspaceId,
   inOffice,
@@ -13,7 +16,8 @@ export function resolveHomeHref({
 }): string {
   if (inOffice) return linkToOfficeHome({ workspaceId: workspaceId ?? undefined });
   if (workspaceId && startupPage === "threads") return linkToThreads(workspaceId);
-  return linkToTaskOverview({ workspaceId: workspaceId ?? undefined });
+  // This fork's home is the Now screen at a bare "/"; the board stays at linkToTaskOverview().
+  return workspaceId ? NOW_HREF : linkToTaskOverview();
 }
 
 /** Returns the home destination for a workspace without depending on UI code. */
