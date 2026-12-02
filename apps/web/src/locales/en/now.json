@@ -1,0 +1,22 @@
+{
+  "title": "Now",
+  "board": "Board",
+  "boardHint": "Board (b)",
+  "loading": "Loading…",
+  "offline": "Can't reach kandev, retrying…",
+  "allQuiet": "All quiet",
+  "nothingNeedsYou": "Nothing needs you",
+  "nothingNeedsYouRunning": "Nothing needs you · {{count}} running",
+  "bandNeeds": "Needs you",
+  "bandReview": "To review",
+  "bandRunning": "Running",
+  "restLink": "{{count}} in backlog or done →",
+  "keysHint": "j/k move · ↵ open · r reply · e done · b board",
+  "replyPlaceholder": "Reply to the agent…  Enter to send, Esc to close",
+  "replyLabel": "Reply to the agent",
+  "sendReply": "Send reply",
+  "replyHint": "Reply (r)",
+  "doneHint": "Mark done (e)",
+  "unread": "Unread",
+  "all": "All"
+}

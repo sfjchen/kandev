@@ -1,0 +1,231 @@
+/**
+ * 1 row of the Now screen: status glyph, title, project chip, reason and preview, age, and the
+ * inline Reply / Done / Open actions. Running rows render as a single compact line.
+ */
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  IconAlertTriangle,
+  IconArrowBackUp,
+  IconCheck,
+  IconClock,
+  IconEye,
+  IconHourglass,
+  IconLoader2,
+  IconMessageQuestion,
+  IconSend,
+  IconShieldCheck,
+} from "@tabler/icons-react";
+import { Button } from "@kandev/ui/button";
+import { Textarea } from "@kandev/ui/textarea";
+import { cn } from "@/lib/utils";
+import { shortAge, type NowItem, type NowReason } from "@/lib/now/now-feed";
+
+type ReasonLook = { icon: typeof IconEye; label: string; tone: string; bar: string; spin?: boolean };
+
+const LOOK: Record<NowReason, ReasonLook> = {
+  approval: { icon: IconShieldCheck, label: "Approval", tone: "text-warning", bar: "bg-warning" },
+  question: { icon: IconMessageQuestion, label: "Question", tone: "text-warning", bar: "bg-warning" },
+  failed: { icon: IconAlertTriangle, label: "Failed", tone: "text-destructive", bar: "bg-destructive" },
+  review: { icon: IconEye, label: "Review", tone: "text-info", bar: "bg-info" },
+  running: { icon: IconLoader2, label: "Running", tone: "text-running", bar: "bg-running", spin: true },
+  queued: { icon: IconClock, label: "Queued", tone: "text-muted-foreground", bar: "bg-muted-foreground" },
+  quota: { icon: IconHourglass, label: "Limit", tone: "text-muted-foreground", bar: "bg-muted-foreground" },
+};
+
+/**
+ * Derives a stable hue from a project name so each project keeps 1 color everywhere.
+ */
+export function projectHue(name: string): number {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+/**
+ * Renders a small colored project label.
+ */
+export function ProjectChip({ name }: { name: string }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
+      <span
+        aria-hidden
+        className="size-1.5 rounded-full"
+        style={{ background: `oklch(0.68 0.13 ${projectHue(name)})` }}
+      />
+      {name}
+    </span>
+  );
+}
+
+type RowProps = {
+  item: NowItem;
+  repoName: string | null;
+  focused: boolean;
+  replyOpen: boolean;
+  now: number;
+  onOpen: () => void;
+  onDone: () => void;
+  onToggleReply: (open: boolean) => void;
+  onReply: (text: string) => Promise<void>;
+  onFocus: () => void;
+};
+
+/**
+ * Shows the inline reply box; Enter sends, Shift+Enter adds a line, Escape closes.
+ */
+function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<void>; onClose: () => void }) {
+  const { t } = useTranslation("now");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+
+  const submit = async () => {
+    const body = text.trim();
+    if (!body || busy) return;
+    setBusy(true);
+    try {
+      await onReply(body);
+      onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    e.stopPropagation();
+    if (e.key === "Escape") onClose();
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      void submit();
+    }
+  };
+  return (
+    <div className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 mt-2 flex items-end gap-2 pl-7">
+      <Textarea
+        ref={ref}
+        rows={1}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={onKey}
+        placeholder={t("replyPlaceholder")}
+        className="max-h-40 min-h-9 flex-1 resize-none text-sm"
+        aria-label={t("replyLabel")}
+      />
+      <Button size="icon-lg" onClick={() => void submit()} disabled={busy || !text.trim()} aria-label={t("sendReply")}>
+        {busy ? <IconLoader2 className="motion-safe:animate-spin" /> : <IconSend />}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Renders the right-side action buttons, kept visible on touch screens and on focus.
+ */
+function RowActions({ item, onDone, onToggleReply, replyOpen }: Pick<RowProps, "item" | "onDone" | "onToggleReply" | "replyOpen">) {
+  const { t } = useTranslation("now");
+  const canReply = item.reason !== "approval" && Boolean(item.task.primary_session_id);
+  return (
+    <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-data-[focused=true]:opacity-100">
+      {canReply && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          aria-label={t("replyHint")}
+          title={t("replyHint")}
+          aria-pressed={replyOpen}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleReply(!replyOpen);
+          }}
+        >
+          <IconArrowBackUp />
+        </Button>
+      )}
+      {item.bucket === "review" && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          aria-label={t("doneHint")}
+          title={t("doneHint")}
+          className="hover:text-success"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDone();
+          }}
+        >
+          <IconCheck />
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders the project chip, the reason label and the preview text on 1 line.
+ */
+function RowMeta({ item, repoName, look, now }: { item: NowItem; repoName: string | null; look: ReasonLook; now: number }) {
+  return (
+    <>
+      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground" title={new Date(item.since).toLocaleString()}>
+        {shortAge(item.since, now)}
+      </span>
+      {repoName && <ProjectChip name={repoName} />}
+      {item.bucket === "needs" && <span className={cn("shrink-0 text-[11px] font-medium", look.tone)}>{look.label}</span>}
+      <span className="min-w-0 truncate text-xs text-muted-foreground">{item.preview}</span>
+    </>
+  );
+}
+
+/**
+ * Renders 1 Now row; running items use a single dense line, the rest use title plus preview.
+ */
+export function NowRow(props: RowProps) {
+  const { t } = useTranslation("now");
+  const { item, repoName, focused, replyOpen, now, onOpen, onFocus } = props;
+  const look = LOOK[item.reason ?? "review"];
+  const Icon = look.icon;
+  const compact = item.bucket === "running";
+  return (
+    <li
+      data-focused={focused}
+      className={cn(
+        "group relative rounded-md px-3 transition-colors duration-150 motion-safe:animate-in motion-safe:fade-in-0",
+        compact ? "py-1.5" : "py-2.5",
+        focused ? "bg-muted/70" : "hover:bg-muted/40",
+      )}
+    >
+      <span aria-hidden className={cn("absolute inset-y-2 left-0 w-0.5 rounded-full", look.bar, compact && "opacity-40")} />
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={onOpen}
+        onFocus={onFocus}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget === e.target && onOpen()}
+        className="flex cursor-pointer items-start gap-3 outline-none"
+      >
+        <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", look.tone, look.spin && "motion-safe:animate-spin")} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <span className={cn("truncate text-sm", item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium")}>
+              {item.task.title}
+            </span>
+            {item.unread && <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />}
+            {compact && (
+              <span className="flex min-w-0 shrink-[3] items-baseline gap-2">
+                <RowMeta item={item} repoName={repoName} look={look} now={now} />
+              </span>
+            )}
+          </div>
+          {!compact && (
+            <div className="mt-0.5 flex min-w-0 items-center gap-2">
+              <RowMeta item={item} repoName={repoName} look={look} now={now} />
+            </div>
+          )}
+        </div>
+        <RowActions {...props} />
+      </div>
+      {replyOpen && <ReplyBox onReply={props.onReply} onClose={() => props.onToggleReply(false)} />}
+    </li>
+  );
+}
