@@ -45,3 +45,11 @@ html[data-mode="dark"] body {
 html:not([data-palette="original"]) [data-testid="user-message-bubble"].bg-primary\/30 {
   background: var(--accent);
 }
+
+/* On phones, lets your own messages use nearly the full width instead of 85%, so long prompts don't become a
+   narrow column. */
+@media (max-width: 639px) {
+  :has(> [data-testid="user-message-bubble"]) {
+    max-width: 94%;
+  }
+}
