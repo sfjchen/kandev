@@ -1,8 +1,10 @@
 "use client";
 
 import { AppThemeProvider, useTheme } from "@/components/theme/app-theme";
-import { ReactNode, useEffect } from "react";
+import { applyAppearance, usePalette, useTextSize } from "@/components/theme/appearance";
+import { ReactNode, useEffect, useLayoutEffect } from "react";
 
+// fallbacks when the palette's --background is not readable yet
 const TITLEBAR_THEME_COLORS = {
   light: "#ffffff",
   dark: "#181818",
@@ -28,7 +30,9 @@ function DesktopPwaThemeColor() {
 
       const themeColor = activeThemeColor ?? document.createElement("meta");
       themeColor.name = "theme-color";
-      themeColor.content = TITLEBAR_THEME_COLORS[resolvedTheme];
+      themeColor.content =
+        getComputedStyle(document.documentElement).getPropertyValue("--background").trim() ||
+        TITLEBAR_THEME_COLORS[resolvedTheme];
       themeColor.dataset.kandevWindowControlsThemeColor = "true";
       if (!activeThemeColor) document.head.prepend(themeColor);
     };
@@ -44,6 +48,20 @@ function DesktopPwaThemeColor() {
   return null;
 }
 
+/**
+ * Keeps the palette, light or dark mode and text size on <html> in step with the saved choices.
+ */
+function AppearanceSync() {
+  const { resolvedTheme } = useTheme();
+  const [palette] = usePalette();
+  const [size] = useTextSize();
+  useLayoutEffect(
+    () => applyAppearance(palette, resolvedTheme, size),
+    [palette, resolvedTheme, size],
+  );
+  return null;
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <AppThemeProvider
@@ -55,6 +73,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       // instead of each animating at its own `transition-colors` duration.
       disableTransitionOnChange
     >
+      <AppearanceSync />
       <DesktopPwaThemeColor />
       {children}
     </AppThemeProvider>

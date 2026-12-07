@@ -1,0 +1,39 @@
+{
+  "palette": "Color palette",
+  "paletteHint": "Hover a palette to preview it on this page, click to keep it. Saved on this device.",
+  "recommended": "Recommended",
+  "inUse": "In use",
+  "light": "Light",
+  "dark": "Dark",
+  "textSize": "Text size",
+  "textSizeHint": "Scales text, spacing and controls together. Saved on this device.",
+  "size": {
+    "compact": "Compact",
+    "default": "Default",
+    "large": "Large"
+  },
+  "sample": {
+    "needsYou": "Needs you",
+    "question": "App failures",
+    "questionMeta": "Asked you a question",
+    "review": "Weekly Zillow numbers",
+    "reviewMeta": "Finished, ready to read",
+    "running": "kandev sync",
+    "runningMeta": "Running 4 min",
+    "reply": "Reply"
+  },
+  "names": {
+    "claude": "Claude",
+    "claude-code": "Claude Code",
+    "paper": "Paper",
+    "slate": "Slate",
+    "original": "Kandev"
+  },
+  "blurbs": {
+    "claude": "Warm ivory and charcoal with clay accents, softened from the Claude app for long sessions.",
+    "claude-code": "The Claude Code desktop grays, with its near-black dark mode lifted to cut glare.",
+    "paper": "Flexoki ink on paper. The warmest and lowest-contrast palette, calmest for long reading.",
+    "slate": "Cool blue-gray like GitHub dimmed. Crisp, with a blue accent.",
+    "original": "Kandev's own white and indigo."
+  }
+}
