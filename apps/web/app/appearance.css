@@ -1,0 +1,25 @@
+/*
+ * Appearance rules shared by every palette (colors are in palettes.css): text size, selection color and dark-mode
+ * text rendering.
+ */
+
+/* Kandev sizes almost everything in rem, so the root size scales text, spacing and controls together. */
+html[data-text-size="compact"] {
+  font-size: 15px;
+  --font-mono-size: 11.5px;
+}
+html[data-text-size="large"] {
+  font-size: 17px;
+  --font-mono-size: 13px;
+}
+
+/* Tints selected text with the palette's focus color instead of the browser's blue. */
+::selection {
+  background: var(--selection);
+}
+
+/* Grayscale antialiasing keeps light text on dark surfaces from blooming and looking heavy. */
+html[data-mode="dark"] body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

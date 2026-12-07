@@ -15,6 +15,20 @@
     <!-- Credentials let the manifest load behind a cookie-gated access proxy. -->
     <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <title>Kandev</title>
+    <!-- Applies the saved palette, mode and text size before first paint (see components/theme/appearance.ts). -->
+    <script>
+      (function () {
+        try {
+          var ls = localStorage, r = document.documentElement;
+          var t = ls.getItem("theme") || "system";
+          var m = t === "system" ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light") : t;
+          r.classList.add(m);
+          r.dataset.mode = m;
+          r.dataset.palette = ls.getItem("kandev.settings.palette") || "claude";
+          r.dataset.textSize = ls.getItem("kandev.settings.textSize") || "default";
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
