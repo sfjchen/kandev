@@ -1,7 +1,7 @@
 /**
  * 1 row of the Now screen: status glyph, title, project chip, reason and preview, age, and the
- * inline Reply / Done / Open actions. Review and running rows render as a single compact line, so a long review
- * queue fits on 1 screen; rows that need me keep the 2-line layout.
+ * inline Reply / Done / Open actions. On wider screens review and running rows render as a single compact line, so
+ * a long review queue fits on 1 screen; on phones and for rows that need me the details go on a 2nd line.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -245,7 +245,8 @@ function RowMeta({
 }
 
 /**
- * Renders 1 Now row; review and running items use a single dense line, rows that need me use title plus preview.
+ * Renders 1 Now row; review and running items use a single dense line from the sm breakpoint up, and every row uses
+ * title plus a details line on phones, where 1 line leaves no room for the title.
  */
 export function NowRow(props: RowProps) {
   const { t } = useTranslation("now");
@@ -258,7 +259,7 @@ export function NowRow(props: RowProps) {
       data-focused={focused}
       className={cn(
         "group relative rounded-md px-3 transition-colors duration-150 motion-safe:animate-in motion-safe:fade-in-0",
-        compact ? "py-1.5" : "py-2.5",
+        compact ? "py-2.5 sm:py-1.5" : "py-2.5",
         focused ? "bg-muted/70" : "hover:bg-muted/40",
       )}
     >
@@ -298,16 +299,14 @@ export function NowRow(props: RowProps) {
                 <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />
               )}
               {compact && (
-                <span className="flex min-w-0 shrink-[3] items-baseline gap-2">
+                <span className="hidden min-w-0 shrink-[3] items-baseline gap-2 sm:flex">
                   <RowMeta item={item} repoName={repoName} look={look} now={now} />
                 </span>
               )}
             </div>
-            {!compact && (
-              <div className="mt-0.5 flex min-w-0 items-center gap-2">
-                <RowMeta item={item} repoName={repoName} look={look} now={now} />
-              </div>
-            )}
+            <div className={cn("mt-0.5 flex min-w-0 items-center gap-2", compact && "sm:hidden")}>
+              <RowMeta item={item} repoName={repoName} look={look} now={now} />
+            </div>
           </div>
         </TaskLink>
         <RowActions {...props} />
