@@ -1,5 +1,6 @@
 "use client";
 import { ImagePreviewDefaultsSettings } from "./image-preview-defaults-settings";
+import { PalettePicker, TextSizeRow } from "./palette-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/components/theme/app-theme";
@@ -220,6 +221,8 @@ function AppearanceThemeSection({
       showHeader={false}
     >
       <ThemeSettingsCard theme={theme} isDirty={isThemeDirty} onChange={onThemeChange} />
+      <PalettePicker />
+      <TextSizeRow />
       <RichOutputMotionSettingsCard
         enabled={richOutputAnimationsEnabled}
         isDirty={isRichOutputMotionDirty}

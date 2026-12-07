@@ -1,6 +1,7 @@
 /**
  * 1 row of the Now screen: status glyph, title, project chip, reason and preview, age, and the
- * inline Reply / Done / Open actions. Running rows render as a single compact line.
+ * inline Reply / Done / Open actions. Review and running rows render as a single compact line, so a long review
+ * queue fits on 1 screen; rows that need me keep the 2-line layout.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,17 +23,49 @@ import TaskLink from "@/components/routing/task-link";
 import { cn } from "@/lib/utils";
 import { shortAge, type NowItem, type NowReason } from "@/lib/now/now-feed";
 
-type ReasonLook = { icon: typeof IconEye; label: string; tone: string; bar: string; spin?: boolean };
+type ReasonLook = {
+  icon: typeof IconEye;
+  label: string;
+  tone: string;
+  bar: string;
+  spin?: boolean;
+};
 
 const LOOK: Record<NowReason, ReasonLook> = {
   approval: { icon: IconShieldCheck, label: "Approval", tone: "text-warning", bar: "bg-warning" },
-  question: { icon: IconMessageQuestion, label: "Question", tone: "text-warning", bar: "bg-warning" },
-  failed: { icon: IconAlertTriangle, label: "Failed", tone: "text-destructive", bar: "bg-destructive" },
+  question: {
+    icon: IconMessageQuestion,
+    label: "Question",
+    tone: "text-warning",
+    bar: "bg-warning",
+  },
+  failed: {
+    icon: IconAlertTriangle,
+    label: "Failed",
+    tone: "text-destructive",
+    bar: "bg-destructive",
+  },
   blocked: { icon: IconAlertTriangle, label: "Blocked", tone: "text-warning", bar: "bg-warning" },
   review: { icon: IconEye, label: "Review", tone: "text-info", bar: "bg-info" },
-  running: { icon: IconLoader2, label: "Running", tone: "text-running", bar: "bg-running", spin: true },
-  queued: { icon: IconClock, label: "Queued", tone: "text-muted-foreground", bar: "bg-muted-foreground" },
-  quota: { icon: IconHourglass, label: "Limit", tone: "text-muted-foreground", bar: "bg-muted-foreground" },
+  running: {
+    icon: IconLoader2,
+    label: "Running",
+    tone: "text-running",
+    bar: "bg-running",
+    spin: true,
+  },
+  queued: {
+    icon: IconClock,
+    label: "Queued",
+    tone: "text-muted-foreground",
+    bar: "bg-muted-foreground",
+  },
+  quota: {
+    icon: IconHourglass,
+    label: "Limit",
+    tone: "text-muted-foreground",
+    bar: "bg-muted-foreground",
+  },
 };
 
 /**
@@ -76,7 +109,13 @@ type RowProps = {
  * Shows the inline reply box. With a keyboard, Enter sends and Shift+Enter adds a line; on touch
  * screens Enter adds a line and the button sends. Escape closes. 16px text avoids iOS focus zoom.
  */
-function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<void>; onClose: () => void }) {
+function ReplyBox({
+  onReply,
+  onClose,
+}: {
+  onReply: (text: string) => Promise<void>;
+  onClose: () => void;
+}) {
   const { t } = useTranslation("now");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -115,7 +154,12 @@ function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<voi
         className="max-h-40 min-h-9 flex-1 resize-none text-base sm:text-sm"
         aria-label={t("replyLabel")}
       />
-      <Button size="icon-lg" onClick={() => void submit()} disabled={busy || !text.trim()} aria-label={t("sendReply")}>
+      <Button
+        size="icon-lg"
+        onClick={() => void submit()}
+        disabled={busy || !text.trim()}
+        aria-label={t("sendReply")}
+      >
         {busy ? <IconLoader2 className="motion-safe:animate-spin" /> : <IconSend />}
       </Button>
     </div>
@@ -125,7 +169,12 @@ function ReplyBox({ onReply, onClose }: { onReply: (text: string) => Promise<voi
 /**
  * Renders the right-side action buttons, kept visible on touch screens and on focus.
  */
-function RowActions({ item, onDone, onToggleReply, replyOpen }: Pick<RowProps, "item" | "onDone" | "onToggleReply" | "replyOpen">) {
+function RowActions({
+  item,
+  onDone,
+  onToggleReply,
+  replyOpen,
+}: Pick<RowProps, "item" | "onDone" | "onToggleReply" | "replyOpen">) {
   const { t } = useTranslation("now");
   const canReply = item.reason !== "approval" && Boolean(item.task.primary_session_id);
   return (
@@ -167,28 +216,43 @@ function RowActions({ item, onDone, onToggleReply, replyOpen }: Pick<RowProps, "
 /**
  * Renders the project chip, the reason label and the preview text on 1 line.
  */
-function RowMeta({ item, repoName, look, now }: { item: NowItem; repoName: string | null; look: ReasonLook; now: number }) {
+function RowMeta({
+  item,
+  repoName,
+  look,
+  now,
+}: {
+  item: NowItem;
+  repoName: string | null;
+  look: ReasonLook;
+  now: number;
+}) {
   return (
     <>
-      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground" title={new Date(item.since).toLocaleString()}>
+      <span
+        className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+        title={new Date(item.since).toLocaleString()}
+      >
         {shortAge(item.since, now)}
       </span>
       {repoName && <ProjectChip name={repoName} />}
-      {item.bucket === "needs" && <span className={cn("shrink-0 text-[11px] font-medium", look.tone)}>{look.label}</span>}
+      {item.bucket === "needs" && (
+        <span className={cn("shrink-0 text-[11px] font-medium", look.tone)}>{look.label}</span>
+      )}
       <span className="min-w-0 truncate text-xs text-muted-foreground">{item.preview}</span>
     </>
   );
 }
 
 /**
- * Renders 1 Now row; running items use a single dense line, the rest use title plus preview.
+ * Renders 1 Now row; review and running items use a single dense line, rows that need me use title plus preview.
  */
 export function NowRow(props: RowProps) {
   const { t } = useTranslation("now");
   const { item, repoName, focused, replyOpen, now, onFocus } = props;
   const look = LOOK[item.reason ?? "review"];
   const Icon = look.icon;
-  const compact = item.bucket === "running";
+  const compact = item.bucket !== "needs";
   return (
     <li
       data-focused={focused}
@@ -198,20 +262,41 @@ export function NowRow(props: RowProps) {
         focused ? "bg-muted/70" : "hover:bg-muted/40",
       )}
     >
-      <span aria-hidden className={cn("absolute inset-y-2 left-0 w-0.5 rounded-full", look.bar, compact && "opacity-40")} />
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-2 left-0 w-0.5 rounded-full",
+          look.bar,
+          item.bucket === "running" && "opacity-40",
+        )}
+      />
       <div className="flex items-start gap-3">
         <TaskLink
           taskId={item.task.id}
           onFocus={onFocus}
           className="flex min-w-0 flex-1 items-start gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
-          <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", look.tone, look.spin && "motion-safe:animate-spin")} />
+          <Icon
+            aria-hidden
+            className={cn(
+              "mt-0.5 size-4 shrink-0",
+              look.tone,
+              look.spin && "motion-safe:animate-spin",
+            )}
+          />
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-2">
-              <span className={cn("truncate text-sm", item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium")}>
+              <span
+                className={cn(
+                  "truncate text-sm",
+                  item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium",
+                )}
+              >
                 {item.task.title}
               </span>
-              {item.unread && <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />}
+              {item.unread && (
+                <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />
+              )}
               {compact && (
                 <span className="flex min-w-0 shrink-[3] items-baseline gap-2">
                   <RowMeta item={item} repoName={repoName} look={look} now={now} />

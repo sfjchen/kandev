@@ -1,0 +1,187 @@
+/**
+ * Palette gallery and text size control for Settings > General > Appearance. Each palette card shows a small
+ * mock of the Now screen in its light and dark colors, rendered with the real tokens, so what you pick is what the
+ * app paints. Hovering a card previews it on the whole page; clicking keeps it.
+ */
+import { useEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import { IconCheck, IconEye, IconLoader2, IconMessageQuestion } from "@tabler/icons-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@kandev/ui/select";
+import { SettingsRow } from "@/components/settings/settings-group";
+import { settingsControlClassName } from "@/components/settings/settings-control";
+import {
+  PALETTES,
+  TEXT_SIZES,
+  usePalette,
+  useTextSize,
+  type PaletteId,
+  type TextSize,
+} from "@/components/theme/appearance";
+import { cn } from "@/lib/utils";
+
+/**
+ * Renders a 1-screen mock in 1 palette and mode: a sidebar strip, a "Needs you" band of 3 status rows (the 1st
+ * shown hovered) and a primary button.
+ */
+function PaletteSample({ id, mode }: { id: PaletteId; mode: "light" | "dark" }) {
+  const { t } = useTranslation("appearance");
+  const rows = [
+    {
+      icon: IconMessageQuestion,
+      tone: "text-warning",
+      bar: "bg-warning",
+      title: t("sample.question"),
+      meta: t("sample.questionMeta"),
+    },
+    {
+      icon: IconEye,
+      tone: "text-info",
+      bar: "bg-info",
+      title: t("sample.review"),
+      meta: t("sample.reviewMeta"),
+    },
+    {
+      icon: IconLoader2,
+      tone: "text-running",
+      bar: "bg-running",
+      title: t("sample.running"),
+      meta: t("sample.runningMeta"),
+    },
+  ];
+  return (
+    <div
+      data-palette={id}
+      data-mode={mode}
+      aria-hidden
+      className="flex h-40 overflow-hidden rounded-md border border-border bg-background text-foreground"
+    >
+      <div className="flex w-9 shrink-0 flex-col gap-1.5 border-r border-sidebar-border bg-sidebar p-2">
+        <span className="h-1.5 w-8 rounded-full bg-sidebar-primary" />
+        {[6, 5, 6, 4].map((w, i) => (
+          <span
+            key={i}
+            className="h-1.5 rounded-full bg-muted-foreground/35"
+            style={{ width: `${w * 3}px` }}
+          />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-2">
+        <span className="text-[9px] font-semibold tracking-wide text-warning uppercase">
+          {t("sample.needsYou")}
+        </span>
+        {rows.map((r, i) => (
+          <div
+            key={r.title}
+            className={cn(
+              "relative flex items-start gap-1.5 rounded px-1.5 py-1",
+              i === 0 && "bg-accent",
+            )}
+          >
+            <span className={cn("absolute inset-y-1 left-0 w-0.5 rounded-full", r.bar)} />
+            <r.icon className={cn("mt-px size-3 shrink-0", r.tone)} />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-[10px] font-medium">{r.title}</div>
+              <div className="truncate text-[9px] text-muted-foreground">{r.meta}</div>
+            </div>
+          </div>
+        ))}
+        <span className="mt-auto self-end rounded bg-primary px-2 py-0.5 text-[9px] font-medium text-primary-foreground">
+          {t("sample.reply")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Renders the ranked palette cards. Hover or focus previews a palette on <html>; leaving restores the saved one.
+ */
+export function PalettePicker() {
+  const { t } = useTranslation("appearance");
+  const [palette, setPalette] = usePalette();
+  const saved = useRef(palette);
+  saved.current = palette;
+  const preview = (id: PaletteId | null) => {
+    document.documentElement.dataset.palette = id ?? saved.current;
+  };
+  useEffect(() => () => preview(null), []);
+  return (
+    <div className="space-y-2 py-3">
+      <div>
+        <div className="text-sm font-medium">{t("palette")}</div>
+        <div className="text-xs text-muted-foreground">{t("paletteHint")}</div>
+      </div>
+      <div className="grid gap-3 lg:grid-cols-2" onMouseLeave={() => preview(null)}>
+        {PALETTES.map(({ id, recommended }, i) => {
+          const active = id === palette;
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={active}
+              onMouseEnter={() => preview(id)}
+              onFocus={() => preview(id)}
+              onBlur={() => preview(null)}
+              onClick={() => setPalette(id)}
+              className={cn(
+                "group flex flex-col gap-2 rounded-lg border bg-card p-3 text-left transition-[border-color,box-shadow] duration-150",
+                "hover:border-ring/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                active ? "border-ring ring-1 ring-ring/40" : "border-border",
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <span className="text-xs tabular-nums text-muted-foreground">{i + 1}</span>
+                <span className="text-sm font-medium">{t(`names.${id}`)}</span>
+                {recommended && (
+                  <span className="rounded-full bg-primary/12 px-1.5 py-px text-[10px] font-medium text-primary">
+                    {t("recommended")}
+                  </span>
+                )}
+                {active && (
+                  <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-foreground">
+                    <IconCheck className="size-3.5" />
+                    {t("inUse")}
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <PaletteSample id={id} mode="light" />
+                <PaletteSample id={id} mode="dark" />
+              </div>
+              <p className="text-xs leading-snug text-muted-foreground">{t(`blurbs.${id}`)}</p>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Renders the text size row: compact, default or large.
+ */
+export function TextSizeRow() {
+  const { t } = useTranslation("appearance");
+  const [size, setSize] = useTextSize();
+  return (
+    <SettingsRow
+      label={t("textSize")}
+      description={t("textSizeHint")}
+      controlId="text-size"
+      control={
+        <Select value={size} onValueChange={(v) => setSize(v as TextSize)}>
+          <SelectTrigger id="text-size" className={settingsControlClassName()}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TEXT_SIZES.map((s) => (
+              <SelectItem key={s} value={s}>
+                {t(`size.${s}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
+  );
+}

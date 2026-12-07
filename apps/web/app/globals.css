@@ -4,6 +4,8 @@
 @import "@kandev/theme/fonts.css";
 @import "dockview-react/dist/styles/dockview.css";
 @import "./dockview-theme.css";
+@import "./palettes.css";
+@import "./appearance.css";
 
 @source "../components/**/*.{js,ts,jsx,tsx}";
 @source "../../packages/ui/src/**/*.{js,ts,jsx,tsx}";

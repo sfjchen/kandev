@@ -13,6 +13,10 @@ export const STORAGE_KEYS = {
   IMAGE_PREVIEWS_EXPANDED_BY_DEFAULT: "kandev.settings.imagePreviewsExpandedByDefault",
   /** Whether agent rich-output line and bar charts animate on this device. */
   RICH_OUTPUT_ANIMATIONS: "kandev.settings.richOutputAnimations",
+  /** Color palette on this device (see components/theme/appearance.ts). */
+  PALETTE: "kandev.settings.palette",
+  /** Text size on this device: compact, default or large. */
+  TEXT_SIZE: "kandev.settings.textSize",
 } as const;
 
 export const DEFAULT_BACKEND_URL = "http://localhost:38429";
