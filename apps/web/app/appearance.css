@@ -1,6 +1,6 @@
 /*
- * Appearance rules shared by every palette (colors are in palettes.css): text size, selection color and dark-mode
- * text rendering.
+ * Appearance rules shared by every palette (colors are in palettes.css): text size, selection color, dark-mode text
+ * rendering, 2-line sidebar task titles, the chat reading width and the user message fill.
  */
 
 /* Kandev sizes almost everything in rem, so the root size scales text, spacing and controls together. */
@@ -22,4 +22,26 @@ html[data-text-size="large"] {
 html[data-mode="dark"] body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Wraps sidebar task titles onto 2 lines instead of cutting them off, so the whole name reads at a glance. */
+.sidebar-task-title > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Keeps agent prose near 72 characters a line, the comfortable reading measure; code and tables stay full width. */
+[data-testid="agent-message-highlight"]
+  .markdown-body
+  > :is(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6) {
+  max-width: 72ch;
+}
+
+/* Gives your own messages a quiet neutral fill like the Claude app, in place of the strong 30% accent wash. */
+html:not([data-palette="original"]) [data-testid="user-message-bubble"].bg-primary\/30 {
+  background: var(--accent);
 }

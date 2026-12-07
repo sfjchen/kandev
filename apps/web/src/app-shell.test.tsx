@@ -33,6 +33,7 @@ vi.mock("@/components/quick-chat/quick-chat-provider", () => ({
   QuickChatProvider: mocks.passthrough,
 }));
 vi.mock("@/components/task/recent-task-switcher", () => ({ RecentTaskSwitcher: () => null }));
+vi.mock("@/components/shortcut-sheet", () => ({ ShortcutSheet: () => null }));
 vi.mock("@/components/task/task-workspace-move-host", () => ({
   TaskWorkspaceMoveHost: () => null,
 }));

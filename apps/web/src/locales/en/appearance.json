@@ -35,5 +35,11 @@
     "paper": "Flexoki ink on paper. The warmest and lowest-contrast palette, calmest for long reading.",
     "slate": "Cool blue-gray like GitHub dimmed. Crisp, with a blue accent.",
     "original": "Kandev's own white and indigo."
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "send": "Send message",
+    "sheet": "Show this list",
+    "edit": "Change shortcuts in Settings"
   }
 }
