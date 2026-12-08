@@ -552,6 +552,34 @@ function TopbarActionsOverflow({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Creates the refs for the lead zone, the measuring ghost and the right zone, and returns the crumb and action
+ * pressure measured from them.
+ */
+function useTopbarZones(measured: boolean) {
+  const leadZoneRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const rightZoneRef = useRef<HTMLDivElement>(null);
+  const pressure = useTopbarPressure(
+    { leadZone: leadZoneRef, ghost: ghostRef, rightZone: rightZoneRef },
+    measured,
+  );
+  return { leadZoneRef, ghostRef, rightZoneRef, pressure };
+}
+
+/**
+ * Pads the top bar by the safe-area inset and paints it. Home Screen web apps on iPhone draw under the status bar
+ * (viewport-fit=cover), so without it the bar's buttons sit behind the clock and the status bar's blur. The inset is
+ * 0 in browser tabs and on desktop, so nothing moves there. Same pattern as the mobile task top bar.
+ */
+function TopbarSafeArea({ children }: { children: ReactNode }) {
+  return (
+    <div className="shrink-0 bg-background" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+      {children}
+    </div>
+  );
+}
+
 export const PageTopbar = forwardRef<HTMLElement, PageTopbarProps>(function PageTopbar(
   {
     title,
@@ -579,78 +607,74 @@ export const PageTopbar = forwardRef<HTMLElement, PageTopbarProps>(function Page
   },
   ref,
 ) {
-  const leadZoneRef = useRef<HTMLDivElement>(null);
-  const ghostRef = useRef<HTMLDivElement>(null);
-  const rightZoneRef = useRef<HTMLDivElement>(null);
   const actionsClaimFreeWidth = freeWidth === "actions";
   const measured = shouldMeasureTopbarPressure({ parents, overflowActions, overflowMenuItems });
-  const pressure = useTopbarPressure(
-    { leadZone: leadZoneRef, ghost: ghostRef, rightZone: rightZoneRef },
-    measured,
-  );
+  const { leadZoneRef, ghostRef, rightZoneRef, pressure } = useTopbarZones(measured);
   return (
-    <header
-      {...macTauriDragRegionProps()}
-      ref={ref}
-      data-testid={testId}
-      data-window-controls-overlay-region="content"
-      className={cn(
-        "relative flex shrink-0 items-center gap-3 border-b px-3 py-1",
-        TOPBAR_HEIGHT_CLASSNAME,
-        className,
-      )}
-    >
-      {measured && (
-        <TopbarGhost
-          ghostRef={ghostRef}
-          backHref={backHref}
-          backLabel={backLabel}
-          homeAffordance={homeAffordance}
-          parents={parents}
-          title={title}
-          subtitle={subtitle}
-        />
-      )}
-      <div
-        ref={leadZoneRef}
+    <TopbarSafeArea>
+      <header
+        {...macTauriDragRegionProps()}
+        ref={ref}
+        data-testid={testId}
+        data-window-controls-overlay-region="content"
         className={cn(
-          "flex min-w-0 items-center gap-3",
-          // Only one zone can own the slack. When the actions take it, this one
-          // sizes to its content instead of spreading across the empty middle.
-          actionsClaimFreeWidth ? "shrink" : "grow",
+          "relative flex shrink-0 items-center gap-3 border-b px-3 py-1",
+          TOPBAR_HEIGHT_CLASSNAME,
+          className,
         )}
       >
-        {leading}
-        <TopbarBreadcrumb
-          backHref={backHref}
-          backLabel={backLabel}
-          parents={parents}
-          title={title}
-          titleSlot={titleSlot}
-          subtitle={subtitle}
-          icon={icon}
-          homeAffordance={homeAffordance}
-          homeHref={homeHref ?? linkToTaskOverview()}
-          crumbsCollapsed={pressure.crumbsCollapsed}
-        />
-        {leftActions && (
-          <div className="relative z-10 flex shrink-0 items-center gap-1 [&:empty]:hidden">
-            {leftActions}
-          </div>
+        {measured && (
+          <TopbarGhost
+            ghostRef={ghostRef}
+            backHref={backHref}
+            backLabel={backLabel}
+            homeAffordance={homeAffordance}
+            parents={parents}
+            title={title}
+            subtitle={subtitle}
+          />
         )}
-      </div>
-      {center && <TopbarCenter center={center} centerClassName={centerClassName} />}
-      <TopbarRightZone
-        zoneRef={rightZoneRef}
-        actions={actions}
-        overflowActions={overflowActions}
-        overflowMenuItems={overflowMenuItems}
-        overflowPrimaryAction={overflowPrimaryAction}
-        actionsOverflowed={pressure.actionsOverflowed}
-        actionsClassName={actionsClassName}
-        claimsFreeWidth={actionsClaimFreeWidth}
-        showStatusTrigger={showStatusTrigger}
-      />
-    </header>
+        <div
+          ref={leadZoneRef}
+          className={cn(
+            "flex min-w-0 items-center gap-3",
+            // Only one zone can own the slack. When the actions take it, this one
+            // sizes to its content instead of spreading across the empty middle.
+            actionsClaimFreeWidth ? "shrink" : "grow",
+          )}
+        >
+          {leading}
+          <TopbarBreadcrumb
+            backHref={backHref}
+            backLabel={backLabel}
+            parents={parents}
+            title={title}
+            titleSlot={titleSlot}
+            subtitle={subtitle}
+            icon={icon}
+            homeAffordance={homeAffordance}
+            homeHref={homeHref ?? linkToTaskOverview()}
+            crumbsCollapsed={pressure.crumbsCollapsed}
+          />
+          {leftActions && (
+            <div className="relative z-10 flex shrink-0 items-center gap-1 [&:empty]:hidden">
+              {leftActions}
+            </div>
+          )}
+        </div>
+        {center && <TopbarCenter center={center} centerClassName={centerClassName} />}
+        <TopbarRightZone
+          zoneRef={rightZoneRef}
+          actions={actions}
+          overflowActions={overflowActions}
+          overflowMenuItems={overflowMenuItems}
+          overflowPrimaryAction={overflowPrimaryAction}
+          actionsOverflowed={pressure.actionsOverflowed}
+          actionsClassName={actionsClassName}
+          claimsFreeWidth={actionsClaimFreeWidth}
+          showStatusTrigger={showStatusTrigger}
+        />
+      </header>
+    </TopbarSafeArea>
   );
 });
