@@ -19,7 +19,7 @@ test.describe("Quick Chat repository context on mobile", () => {
     await testPage.goto("/");
     await testPage.waitForLoadState("networkidle");
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
 
     const dialog = testPage.getByRole("dialog", { name: "Quick Chat" });
     await expect(dialog.getByTestId("quick-chat-setup")).toBeVisible({ timeout: 10_000 });
@@ -68,7 +68,7 @@ test.describe("Quick Chat repository context on mobile", () => {
 
     await testPage.reload();
     await testPage.waitForLoadState("networkidle");
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
 
     const restoredDialog = testPage.getByRole("dialog", { name: "Quick Chat" });
     const restoredTabs = restoredDialog.getByTestId("quick-chat-tab");

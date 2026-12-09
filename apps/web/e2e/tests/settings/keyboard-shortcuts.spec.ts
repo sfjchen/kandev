@@ -101,14 +101,14 @@ test.describe("Keyboard Shortcuts Settings", () => {
     // Should show the custom shortcut (X)
     await expect(recorder).toContainText("X", { timeout: 3_000 });
 
-    // Click reset (TOGGLE_SIDEBAR has no default binding, so reset clears it)
+    // Click reset (restores the Cmd/Ctrl+B default)
     const row = recorder.locator("..");
     const resetButton = row.getByTitle(/Reset/);
     await expect(resetButton).toBeVisible();
     await resetButton.click();
 
-    // Should now show "Unbound"
-    await expect(recorder).toContainText("Unbound", { timeout: 3_000 });
+    // Should now show the B default
+    await expect(recorder).toContainText("B", { timeout: 3_000 });
   });
 
   test("customized command panel shortcut opens the panel", async ({

@@ -90,7 +90,7 @@ export async function completeQuickChatOpening(
     await page.waitForLoadState("networkidle");
     if (!(await dialog.isVisible().catch(() => false))) {
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
-      await page.keyboard.press(`${modifier}+Shift+q`);
+      await page.keyboard.press(`${modifier}+;`);
     }
     await expect(dialog).toBeVisible({ timeout: 15_000 });
     const sessionTab = dialog.locator(

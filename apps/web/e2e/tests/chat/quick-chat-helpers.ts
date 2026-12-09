@@ -80,9 +80,9 @@ export async function openQuickChatSetup(page: Page, navigateHome = true): Promi
   }
 
   if (navigateHome) {
-    // Open Quick Chat via keyboard shortcut (Cmd+Shift+Q / Ctrl+Shift+Q).
+    // Open Quick Chat via keyboard shortcut (Cmd+; / Ctrl+;).
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
-    await page.keyboard.press(`${modifier}+Shift+q`);
+    await page.keyboard.press(`${modifier}+;`);
   } else {
     await page.getByTestId("sidebar-quick-chat-shortcut").click();
   }

@@ -109,7 +109,7 @@ export async function openExistingQuickChat(page: Page, mobile: boolean): Promis
       await page.getByTestId("mobile-quick-chat-button").tap();
     } else {
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
-      await page.keyboard.press(`${modifier}+Shift+q`);
+      await page.keyboard.press(`${modifier}+;`);
     }
   }
   await expect(dialog).toBeVisible({ timeout: 10_000 });

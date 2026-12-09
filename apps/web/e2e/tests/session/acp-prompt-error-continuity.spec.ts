@@ -334,7 +334,7 @@ test("task-backed Quick Chat keeps retained attention without board rows", async
   await testPage.reload();
   await testPage.waitForLoadState("networkidle");
   const modifier = process.platform === "darwin" ? "Meta" : "Control";
-  await testPage.keyboard.press(`${modifier}+Shift+q`);
+  await testPage.keyboard.press(`${modifier}+;`);
   await expect(dialog).toBeVisible({ timeout: 15_000 });
   const sessionTab = dialog.locator(
     `[data-tab-reference="conversation:${started.session_id}"] [data-testid="quick-chat-tab"]`,
