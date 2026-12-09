@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- the queued row keeps its display, edit, and drag shells together. */
 "use client";
 
 import { queueMutationErrorKey } from "@/lib/queue-mutation-error";
@@ -287,6 +288,7 @@ function DisplayView({
         onStartEdit={onStartEdit}
         onRemove={onRemove}
         onSendNow={onSendNow}
+        entry={entry}
         sendNowDisabled={sendNowDisabled}
       />
     </div>
