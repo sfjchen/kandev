@@ -227,7 +227,7 @@ test.describe("Quick Chat", () => {
     await origin.focus();
 
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
     const dialog = testPage.getByRole("dialog", { name: "Quick Chat" });
     await expect(dialog).toBeVisible();
 
@@ -287,7 +287,7 @@ test.describe("Quick Chat", () => {
         .toBe(true);
 
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
-      const quickChatShortcut = `${modifier}+Shift+${SHORTCUTS.QUICK_CHAT.key}`;
+      const quickChatShortcut = `${modifier}+${SHORTCUTS.QUICK_CHAT.key}`;
       await testPage.keyboard.press(quickChatShortcut);
       await expect(dialog).not.toBeVisible();
     } finally {
@@ -562,7 +562,7 @@ test.describe("Quick Chat", () => {
     await testPage.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
     await expect(dialog).toBeVisible({ timeout: 10_000 });
     const configTab = dialog
       .getByTestId("quick-chat-tab")
@@ -971,7 +971,7 @@ test.describe("Quick Chat", () => {
     await testPage.waitForLoadState("networkidle");
 
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
     const restoredDialog = testPage.getByRole("dialog", { name: "Quick Chat" });
     await expect(restoredDialog).toBeVisible({ timeout: 10_000 });
     const restoredTab = restoredDialog.locator(
@@ -1191,7 +1191,7 @@ test.describe("Quick Chat", () => {
     expect(persisted.tasks).toHaveLength(2);
 
     const modifier = process.platform === "darwin" ? "Meta" : "Control";
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
     const restoredDialog = testPage.getByRole("dialog", { name: "Quick Chat" });
     await expect(restoredDialog).toBeVisible({ timeout: 10_000 });
     await expect

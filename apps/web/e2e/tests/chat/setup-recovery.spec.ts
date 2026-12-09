@@ -134,7 +134,7 @@ test.describe("Setup recovery UX (desktop)", () => {
       ).toBe(true);
       await testPage.reload();
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
-      await testPage.keyboard.press(`${modifier}+Shift+q`);
+      await testPage.keyboard.press(`${modifier}+;`);
       await expect(
         testPage
           .getByRole("dialog", { name: "Quick Chat" })
@@ -254,7 +254,7 @@ test.describe("Setup recovery UX (desktop)", () => {
       ).toBeVisible();
       await testPage.reload();
       const modifier = process.platform === "darwin" ? "Meta" : "Control";
-      await testPage.keyboard.press(`${modifier}+Shift+q`);
+      await testPage.keyboard.press(`${modifier}+;`);
       await expect
         .poll(
           async () =>

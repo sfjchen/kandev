@@ -20,6 +20,7 @@ import { useRegisterCommands } from "@/hooks/use-register-commands";
 import { searchKeywords } from "@/lib/commands/search-keywords";
 import { useKeyboardShortcut } from "@/hooks/use-keyboard-shortcut";
 import { useAppShortcuts } from "@/hooks/use-app-shortcuts";
+import { usePersonalShortcuts } from "@/hooks/use-personal-shortcuts";
 import { usePluginShortcuts } from "@/hooks/use-plugin-shortcuts";
 import { useIntegrationShortcuts } from "@/hooks/use-integration-shortcuts";
 import { useAppStore } from "@/components/state-provider";
@@ -198,6 +199,7 @@ export function GlobalCommands() {
   // preserves core precedence, while the toggle still runs before xterm can
   // consume a configured shortcut.
   useAppShortcuts();
+  usePersonalShortcuts();
   useKeyboardShortcut(quickChatShortcut, handleOpenQuickChat, {
     capture: true,
     stopPropagation: true,

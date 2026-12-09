@@ -75,6 +75,13 @@ function errorPreview(summary: TaskStatusSummary | null | undefined): string | n
 }
 
 /**
+ * Returns the localStorage key holding a workspace's dismissed Now rows.
+ */
+export function dismissedStorageKey(workspaceId: string | null): string {
+  return `kandev.now.dismissed.${workspaceId ?? "none"}`;
+}
+
+/**
  * Returns what marks the row's current state apart from earlier spells of the same band and reason: the error
  * stamp for a failure, the retry deadline for a usage limit, the primary session for live or queued work (whose
  * activity time moves while it runs), and otherwise the state start, which holds still while the task waits on
@@ -292,13 +299,17 @@ export function canReply(item: NowItem): boolean {
 }
 
 /**
- * Returns the next needs-you row the user can reply to after the given task, wrapping to the top, or null when
- * there is none.
+ * Returns the needs-you row after the given task that passes the filter (by default, rows the user can reply to),
+ * wrapping to the top, or null when there is none. Pass the list reversed to step backward.
  */
-export function nextNeeds(needs: NowItem[], taskId: string): NowItem | null {
+export function nextNeeds(
+  needs: NowItem[],
+  taskId: string,
+  pick: (item: NowItem) => boolean = canReply,
+): NowItem | null {
   const at = needs.findIndex((i) => i.task.id === taskId);
   const order = [...needs.slice(at + 1), ...needs.slice(0, Math.max(0, at))];
-  return order.find((i) => i.task.id !== taskId && canReply(i)) ?? null;
+  return order.find((i) => i.task.id !== taskId && pick(i)) ?? null;
 }
 
 /**

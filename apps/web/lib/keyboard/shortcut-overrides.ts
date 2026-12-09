@@ -49,7 +49,7 @@ export const CONFIGURABLE_SHORTCUTS: Record<
     labelKey: "settings:shortcutBottomTerminal",
     default: SHORTCUTS.BOTTOM_TERMINAL,
   },
-  TOGGLE_SIDEBAR: { labelKey: "settings:shortcutToggleSidebar", default: UNBOUND_SHORTCUT },
+  TOGGLE_SIDEBAR: { labelKey: "settings:shortcutToggleSidebar", default: SHORTCUTS.TOGGLE_SIDEBAR },
   COMMAND_PANEL: { labelKey: "settings:shortcutCommandPanelAlt", default: SHORTCUTS.COMMAND_PANEL },
   NEW_TASK: { labelKey: "settings:shortcutNewTask", default: SHORTCUTS.NEW_TASK },
   FOCUS_INPUT: { labelKey: "settings:shortcutFocusChatInput", default: SHORTCUTS.FOCUS_INPUT },
