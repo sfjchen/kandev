@@ -19,7 +19,10 @@
   "doneHint": "Mark done (e)",
   "unread": "Unread",
   "all": "All",
-  "quotaStale": "Last reading {{age}} ago. {{error}}",
-  "quotaAsOf": "{{age}} ago",
-  "quotaNone": "no reading yet"
+  "quotaReset": "reset",
+  "quotaReason": {
+    "expired": "login idle",
+    "limited": "rate-limited",
+    "error": "unreachable"
+  }
 }
