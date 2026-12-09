@@ -9,11 +9,13 @@ import { Button } from "@kandev/ui/button";
 import { PageShell } from "@/components/page-shell";
 import { useToast } from "@/components/toast-provider";
 import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
-import { useQuota } from "@/hooks/domains/now/use-quota";
+import { useDismissed } from "@/hooks/domains/now/use-dismissed";
+import { useJobs, useQuota } from "@/hooks/domains/now/use-meters";
 import { useRouter } from "@/lib/routing/client-router";
 import { linkToTask, linkToTaskOverview } from "@/lib/links";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
-import { buildNowFeed, countByRepo, type NowItem } from "@/lib/now/now-feed";
+import { buildNowFeed, countByRepo, type Dismissed, type NowItem } from "@/lib/now/now-feed";
+import { pendingCounts, pendingLine, type StuckJob } from "@/lib/now/pending";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
 import { QuotaStrip } from "./quota-strip";
@@ -57,15 +59,16 @@ type KeyActions = {
   setFocus: (i: number) => void;
   open: (item: NowItem) => void;
   done: (item: NowItem) => void;
+  dismiss: (item: NowItem) => void;
   toggleReply: (item: NowItem) => void;
   board: () => void;
 };
 
 /**
- * Binds j/k (or arrows) to move, Enter to open, r to reply, e to mark done and b for the board.
+ * Binds j/k (or arrows) to move, Enter to open, r to reply, e to mark done, x to dismiss and b for the board.
  * Skips typing targets, dialogs, held keys and Enter on links or buttons, which act on their own.
  */
-function useNowKeys({ items, focus, setFocus, open, done, toggleReply, board }: KeyActions) {
+function useNowKeys({ items, focus, setFocus, open, done, dismiss, toggleReply, board }: KeyActions) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
@@ -82,6 +85,7 @@ function useNowKeys({ items, focus, setFocus, open, done, toggleReply, board }: 
         o: () => cur && open(cur),
         r: () => cur && toggleReply(cur),
         e: () => cur?.bucket === "review" && done(cur),
+        x: () => cur && dismiss(cur),
         b: board,
       };
       const act = acts[e.key];
@@ -91,7 +95,7 @@ function useNowKeys({ items, focus, setFocus, open, done, toggleReply, board }: 
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [items, focus, setFocus, open, done, toggleReply, board]);
+  }, [items, focus, setFocus, open, done, dismiss, toggleReply, board]);
 }
 
 type Chip = { id: string | null; name: string; active: number; needs: number };
@@ -157,9 +161,9 @@ function AllClear({ running }: { running: number }) {
 /**
  * Builds the project chips: "All" first, then projects with active work, busiest first.
  */
-function useChips(tasks: Parameters<typeof countByRepo>[0], repos: Map<string, string>): Chip[] {
+function useChips(tasks: Parameters<typeof countByRepo>[0], repos: Map<string, string>, dismissed: Dismissed): Chip[] {
   return useMemo(() => {
-    const counts = countByRepo(tasks);
+    const counts = countByRepo(tasks, dismissed);
     const total = [...counts.values()].reduce((n, c) => n + c.active, 0);
     const list: Chip[] = [...counts.entries()]
       .map(([id, c]) => ({ id, name: repos.get(id) ?? "repo", ...c }))
@@ -203,27 +207,39 @@ function useRowActions(feed: ReturnType<typeof useNowFeed>) {
 }
 
 /**
- * Summarizes the bands in 1 short line, e.g. "2 need you · 1 to review · 3 running".
+ * Lists the stuck detached jobs (ljob, heavy queue) with why each is stuck.
  */
-function summaryLine(view: ReturnType<typeof buildNowFeed>): string {
-  const parts = [
-    view.needs.length && `${view.needs.length} need${view.needs.length === 1 ? "s" : ""} you`,
-    view.review.length && `${view.review.length} to review`,
-    view.running.length && `${view.running.length} running`,
-  ].filter(Boolean);
-  return parts.join(" · ");
+function JobsBand({ jobs }: { jobs: StuckJob[] }) {
+  const { t } = useTranslation("now");
+  return (
+    <Band title={t("bandJobs")} count={jobs.length} tone="text-warning">
+      {jobs.map((j, i) => (
+        <li key={`${i}:${j.what}`} className="flex flex-wrap items-baseline gap-x-2 rounded-md px-3 py-1.5 text-sm">
+          <span className="font-medium">{j.what}</span>
+          <span className="text-xs text-muted-foreground">{j.why}</span>
+        </li>
+      ))}
+    </Band>
+  );
 }
 
 /**
- * Shows the backlog count, the board link and the keyboard hints.
+ * Shows the backlog count with the board link, the restore link for dismissed rows, and the keyboard hints.
  */
-function Footer({ rest, onBoard }: { rest: number; onBoard: () => void }) {
+function Footer({ rest, dismissed, onBoard, onRestore }: { rest: number; dismissed: number; onBoard: () => void; onRestore: () => void }) {
   const { t } = useTranslation("now");
   return (
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-3 pt-3 text-xs text-muted-foreground">
-      <button type="button" onClick={onBoard} className="hover:text-foreground">
-        {t("restLink", { count: rest })}
-      </button>
+      <span className="flex gap-4">
+        <button type="button" onClick={onBoard} className="hover:text-foreground">
+          {t("restLink", { count: rest })}
+        </button>
+        {dismissed > 0 && (
+          <button type="button" onClick={onRestore} className="hover:text-foreground">
+            {t("showDismissed", { count: dismissed })}
+          </button>
+        )}
+      </span>
       <span className="hidden font-mono text-[11px] sm:inline">{t("keysHint")}</span>
     </footer>
   );
@@ -237,15 +253,27 @@ export function NowPageClient() {
   const feed = useNowFeed();
   const now = useNow();
   const quota = useQuota();
+  const jobs = useJobs();
+  const dis = useDismissed(feed.workspaceId, feed.tasks);
   const [repoFilter, setRepoFilter] = useState<string | null>(() => getLocalStorage<string | null>(FILTER_KEY, null));
-  const chips = useChips(feed.tasks, feed.repos);
-  const view = useMemo(() => buildNowFeed(feed.tasks, repoFilter), [feed.tasks, repoFilter]);
+  const chips = useChips(feed.tasks, feed.repos, dis.dismissed);
+  const view = useMemo(() => buildNowFeed(feed.tasks, repoFilter, dis.dismissed), [feed.tasks, repoFilter, dis.dismissed]);
   const flat = useMemo(() => [...view.needs, ...view.review, ...view.running], [view]);
   const [focus, setFocus] = useState(0);
   const acts = useRowActions(feed);
-  const allNeeds = useMemo(() => buildNowFeed(feed.tasks).needs.length, [feed.tasks]);
+  const all = useMemo(() => buildNowFeed(feed.tasks, null, dis.dismissed), [feed.tasks, dis.dismissed]);
+  const allNeeds = all.needs.length;
   useAttentionBadge(allNeeds);
-  useNowKeys({ items: flat, focus, setFocus, ...acts });
+  const { dismiss: hide } = dis;
+  const { setReplyFor } = acts;
+  const dismiss = useCallback(
+    (item: NowItem) => {
+      hide(item);
+      setReplyFor((cur) => (cur === item.task.id ? null : cur));
+    },
+    [hide, setReplyFor],
+  );
+  useNowKeys({ items: flat, focus, setFocus, ...acts, dismiss });
   useEffect(() => setFocus((f) => Math.min(f, Math.max(0, flat.length - 1))), [flat.length]);
 
   const pickFilter = (id: string | null) => {
@@ -263,6 +291,7 @@ export function NowPageClient() {
         replyOpen={acts.replyFor === item.task.id}
         now={now}
         onDone={() => acts.done(item)}
+        onDismiss={() => dismiss(item)}
         onToggleReply={(open) => acts.setReplyFor(open ? item.task.id : null)}
         onReply={(text) => acts.reply(item, text)}
         onFocus={() => setFocus(idx)}
@@ -270,10 +299,11 @@ export function NowPageClient() {
     );
   };
 
+  const subtitle = feed.status === "error" ? t("offline") : pendingLine(pendingCounts(view, jobs)) || t("allQuiet");
   return (
     <PageShell
       title={t("title")}
-      subtitle={feed.status === "error" ? t("offline") : summaryLine(view) || t("allQuiet")}
+      subtitle={subtitle}
       actions={
         <Button variant="ghost" size="lg" onClick={acts.board} title={t("boardHint")}>
           <IconLayoutKanban /> <span className="hidden sm:inline">{t("board")}</span>
@@ -281,6 +311,8 @@ export function NowPageClient() {
       }
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-2 pb-24 pt-3 sm:px-6 sm:pt-6">
+        {/* the topbar drops its subtitle on phones, so the counts repeat here */}
+        <p className="px-3 text-sm font-medium sm:hidden">{subtitle}</p>
         <QuotaStrip accounts={quota} now={now} />
         <FilterChips chips={chips} value={repoFilter} onChange={pickFilter} />
         {feed.status === "loading" ? (
@@ -290,9 +322,10 @@ export function NowPageClient() {
             {view.needs.length === 0 ? <AllClear running={view.running.length} /> : (
               <Band title={t("bandNeeds")} count={view.needs.length} tone="text-warning">{view.needs.map(row)}</Band>
             )}
+            {jobs && jobs.stuck.length > 0 && <JobsBand jobs={jobs.stuck} />}
             <Band title={t("bandReview")} count={view.review.length} tone="text-info">{view.review.map(row)}</Band>
             <Band title={t("bandRunning")} count={view.running.length}>{view.running.map(row)}</Band>
-            <Footer rest={view.restCount} onBoard={acts.board} />
+            <Footer rest={view.restCount} dismissed={all.dismissedCount} onBoard={acts.board} onRestore={dis.restoreAll} />
           </>
         )}
       </div>

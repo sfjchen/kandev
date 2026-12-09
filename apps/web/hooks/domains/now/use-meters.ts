@@ -1,0 +1,45 @@
+/**
+ * Polls the kandev-plugin-meters plugin for the Now header: Claude quota every minute and detached jobs every 30 s,
+ * while the page is visible and right away when it comes back into view. The plugin caches its own reads, so
+ * several tabs polling cost no extra Anthropic requests or job scans.
+ */
+import { useEffect, useState } from "react";
+import { fetchQuota, type QuotaAccount } from "@/lib/now/quota";
+import { fetchJobs, type Jobs } from "@/lib/now/pending";
+
+/**
+ * Returns the latest value of a periodic read, or null until the first one lands. A failed read keeps the last
+ * value; a missing plugin never yields one, so its part of the header stays hidden.
+ */
+function usePoll<T>(read: (signal: AbortSignal) => Promise<T>, everyMs: number): T | null {
+  const [value, setValue] = useState<T | null>(null);
+  useEffect(() => {
+    const ctl = new AbortController();
+    const load = () => {
+      if (!document.hidden) read(ctl.signal).then(setValue, () => {});
+    };
+    load();
+    const id = setInterval(load, everyMs);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      ctl.abort();
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [read, everyMs]);
+  return value;
+}
+
+/**
+ * Returns each Claude account's plan usage, or null until known.
+ */
+export function useQuota(): QuotaAccount[] | null {
+  return usePoll(fetchQuota, 60_000);
+}
+
+/**
+ * Returns the stuck and running detached jobs, or null until known.
+ */
+export function useJobs(): Jobs | null {
+  return usePoll(fetchJobs, 30_000);
+}
