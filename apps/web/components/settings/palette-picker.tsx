@@ -1,5 +1,5 @@
 /**
- * Palette gallery and text size control for Settings > General > Appearance. Each palette card shows a small
+ * Palette gallery, text size and agent steps controls for Settings > General > Appearance. Each palette card shows a small
  * mock of the Now screen in its light and dark colors, rendered with the real tokens, so what you pick is what the
  * app paints. Hovering a card previews it on the whole page; clicking keeps it.
  */
@@ -12,16 +12,19 @@ import { settingsControlClassName } from "@/components/settings/settings-control
 import {
   PALETTES,
   TEXT_SIZES,
+  TOOL_STEPS,
   usePalette,
   useTextSize,
+  useToolSteps,
   type PaletteId,
   type TextSize,
+  type ToolSteps,
 } from "@/components/theme/appearance";
 import { cn } from "@/lib/utils";
 
 /**
  * Renders a 1-screen mock in 1 palette and mode: a sidebar strip, a "Needs you" band of 3 status rows (the 1st
- * shown hovered) and a primary button.
+ * shown hovered), a chat exchange (your prompt bubble and the agent's reply) and a primary button.
  */
 function PaletteSample({ id, mode }: { id: PaletteId; mode: "light" | "dark" }) {
   const { t } = useTranslation("appearance");
@@ -53,7 +56,7 @@ function PaletteSample({ id, mode }: { id: PaletteId; mode: "light" | "dark" }) 
       data-palette={id}
       data-mode={mode}
       aria-hidden
-      className="flex h-40 overflow-hidden rounded-md border border-border bg-background text-foreground"
+      className="flex h-52 overflow-hidden rounded-md border border-border bg-background text-foreground"
     >
       <div className="flex w-9 shrink-0 flex-col gap-1.5 border-r border-sidebar-border bg-sidebar p-2">
         <span className="h-1.5 w-8 rounded-full bg-sidebar-primary" />
@@ -85,9 +88,15 @@ function PaletteSample({ id, mode }: { id: PaletteId; mode: "light" | "dark" }) 
             </div>
           </div>
         ))}
-        <span className="mt-auto self-end rounded bg-primary px-2 py-0.5 text-[9px] font-medium text-primary-foreground">
-          {t("sample.reply")}
-        </span>
+        <div className="mt-auto flex flex-col gap-1 border-t border-border pt-1.5">
+          <span className="self-end rounded-md bg-muted px-1.5 py-0.5 text-[9px]">
+            {t("sample.prompt")}
+          </span>
+          <span className="text-[9px] leading-tight">{t("sample.answer")}</span>
+          <span className="self-end rounded bg-primary px-2 py-0.5 text-[9px] font-medium text-primary-foreground">
+            {t("sample.reply")}
+          </span>
+        </div>
       </div>
     </div>
   );
@@ -177,6 +186,36 @@ export function TextSizeRow() {
             {TEXT_SIZES.map((s) => (
               <SelectItem key={s} value={s}>
                 {t(`size.${s}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      }
+    />
+  );
+}
+
+/**
+ * Renders the agent steps setting: show all tool calls, hide the ones that succeeded, or hide them all. Hiding also
+ * drops the agent's text between steps and keeps each turn's answer.
+ */
+export function ToolStepsRow() {
+  const { t } = useTranslation("appearance");
+  const [steps, setSteps] = useToolSteps();
+  return (
+    <SettingsRow
+      label={t("toolSteps")}
+      description={t("toolStepsHint")}
+      controlId="tool-steps"
+      control={
+        <Select value={steps} onValueChange={(v) => setSteps(v as ToolSteps)}>
+          <SelectTrigger id="tool-steps" className={settingsControlClassName()}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TOOL_STEPS.map((s) => (
+              <SelectItem key={s} value={s}>
+                {t(`steps.${s}`)}
               </SelectItem>
             ))}
           </SelectContent>

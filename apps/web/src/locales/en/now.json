@@ -12,7 +12,7 @@
   "bandRunning": "Running",
   "restLink": "{{count}} in backlog or done →",
   "keysHint": "j/k move · ↵ open · r reply · e done · x dismiss · b board",
-  "replyPlaceholder": "Reply to the agent…  Enter to send, Esc to close",
+  "replyPlaceholder": "Reply…  Enter sends, ⌘Enter sends and opens the next, Esc closes",
   "replyLabel": "Reply to the agent",
   "sendReply": "Send reply",
   "replyHint": "Reply (r)",
@@ -27,5 +27,6 @@
   },
   "bandJobs": "Jobs stuck",
   "dismissHint": "Dismiss until it changes (x)",
-  "showDismissed": "Show {{count}} dismissed"
+  "showDismissed": "Show {{count}} dismissed",
+  "cannotSendYet": "Can't send yet. The session is still getting ready, try again in a moment."
 }

@@ -12,6 +12,13 @@
     "default": "Default",
     "large": "Large"
   },
+  "toolSteps": "Agent steps",
+  "toolStepsHint": "Replies only keeps your prompts and each turn's answer, plus anything waiting on you. Hide successful also keeps failed steps. The chat's list button toggles steps. Saved on this device.",
+  "steps": {
+    "all": "Show all",
+    "hide_successful": "Hide successful",
+    "hide_all": "Replies only"
+  },
   "sample": {
     "needsYou": "Needs you",
     "question": "App failures",
@@ -20,7 +27,9 @@
     "reviewMeta": "Finished, ready to read",
     "running": "kandev sync",
     "runningMeta": "Running 4 min",
-    "reply": "Reply"
+    "reply": "Reply",
+    "prompt": "Ship the quota bar",
+    "answer": "Done. Pushed to jon and deployed."
   },
   "names": {
     "claude": "Claude",
@@ -43,5 +52,7 @@
     "send": "Send message",
     "sheet": "Show this list",
     "edit": "Change shortcuts in Settings"
-  }
+  },
+  "showSteps": "Show agent steps",
+  "hideSteps": "Replies only"
 }

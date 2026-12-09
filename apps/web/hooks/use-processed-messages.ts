@@ -8,6 +8,11 @@ import {
   type TaskPendingAction,
 } from "@/lib/types/http";
 import { isContextCompactionMessage, isRichOutputMessage } from "@/components/task/chat/types";
+import {
+  filterToolSteps,
+  useToolStepsView,
+  type ToolStepsView,
+} from "@/components/task/chat/tool-steps";
 import type { ToolCallMetadata } from "@/components/task/chat/types";
 import {
   findPendingClarification,
@@ -359,18 +364,23 @@ function canAnchorPrepareProgress(messages: Message[], hasOlderMessages: boolean
 
 function buildGroupedItemsForHook(args: {
   regularMessages: Message[];
+  toolSteps: ToolStepsView;
   allSessionMessages: Message[];
   resolvedSessionId: string | null;
   hasOlderMessages: boolean;
   lastAgentError?: LastAgentError | null;
 }): RenderItem[] {
   return insertLastAgentErrorItem(
-    buildGroupedRenderItems(args.regularMessages, args.resolvedSessionId, {
-      canAnchorPrepareProgress: canAnchorPrepareProgress(
-        args.allSessionMessages,
-        args.hasOlderMessages,
-      ),
-    }),
+    buildGroupedRenderItems(
+      filterToolSteps(args.regularMessages, args.toolSteps),
+      args.resolvedSessionId,
+      {
+        canAnchorPrepareProgress: canAnchorPrepareProgress(
+          args.allSessionMessages,
+          args.hasOlderMessages,
+        ),
+      },
+    ),
     args.resolvedSessionId,
     args.lastAgentError,
     args.allSessionMessages,
@@ -617,9 +627,11 @@ export function useProcessedMessages(
     [allMessages],
   );
 
+  const toolSteps = useToolStepsView();
   const rawGroupedItems = useMemo<RenderItem[]>(() => {
     return buildGroupedItemsForHook({
       regularMessages: insertLocalMessages(regularMessages, options.localStatusMessages),
+      toolSteps,
       allSessionMessages: messages,
       resolvedSessionId,
       hasOlderMessages: options.hasOlderMessages ?? false,
@@ -627,6 +639,7 @@ export function useProcessedMessages(
     });
   }, [
     regularMessages,
+    toolSteps,
     resolvedSessionId,
     messages,
     options.hasOlderMessages,
