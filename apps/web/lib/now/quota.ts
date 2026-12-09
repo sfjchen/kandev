@@ -12,13 +12,14 @@ export type QuotaAccount = {
   windows: QuotaWindow[];
   fetched_at?: string;
   stale?: boolean;
+  reason?: "expired" | "limited" | "error";
   error?: string;
 };
 
 export const QUOTA_URL = "/api/plugins/kandev-plugin-meters/webhooks/quota";
 
 /**
- * Reads the accounts. Rejects when the plugin is missing or down, which hides the strip.
+ * Reads the accounts. Rejects when the plugin is missing or down.
  */
 export async function fetchQuota(signal?: AbortSignal): Promise<QuotaAccount[]> {
   const res = await fetchJson<{ accounts?: QuotaAccount[] }>(QUOTA_URL, { init: { signal } });
@@ -49,7 +50,10 @@ export function pctTone(pct: number): "danger" | "warning" | null {
  * Splits an account's windows into the main ones (5h and 7d, each with a countdown) and the per-model weekly
  * ones, which share the 7d reset and show only their share.
  */
-export function splitWindows(windows: QuotaWindow[]): { main: QuotaWindow[]; models: QuotaWindow[] } {
+export function splitWindows(windows: QuotaWindow[]): {
+  main: QuotaWindow[];
+  models: QuotaWindow[];
+} {
   return {
     main: windows.filter((w) => w.label === "5h" || w.label === "7d"),
     models: windows.filter((w) => w.label.startsWith("7d ")),
