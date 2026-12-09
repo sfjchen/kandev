@@ -8,7 +8,8 @@ import { fetchQuota, type QuotaAccount } from "@/lib/now/quota";
 const POLL_MS = 60_000;
 
 /**
- * Returns the accounts, or null while unknown or when the plugin is missing or down.
+ * Returns the accounts, or null until the first reading. A failed poll keeps the last reading on screen; a
+ * missing plugin never yields one, so the strip stays hidden.
  */
 export function useQuota(): QuotaAccount[] | null {
   const [accts, setAccts] = useState<QuotaAccount[] | null>(null);
@@ -16,9 +17,7 @@ export function useQuota(): QuotaAccount[] | null {
     const ctl = new AbortController();
     const load = () => {
       if (document.hidden) return;
-      fetchQuota(ctl.signal).then(setAccts, () => {
-        if (!ctl.signal.aborted) setAccts(null);
-      });
+      fetchQuota(ctl.signal).then(setAccts, () => {});
     };
     load();
     const id = setInterval(load, POLL_MS);
