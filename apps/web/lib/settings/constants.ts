@@ -17,6 +17,8 @@ export const STORAGE_KEYS = {
   PALETTE: "kandev.settings.palette",
   /** Text size on this device: compact, default or large. */
   TEXT_SIZE: "kandev.settings.textSize",
+  /** Which agent steps the chat shows on this device: all, hide_successful or hide_all. */
+  TOOL_STEPS: "kandev.settings.toolSteps",
 } as const;
 
 export const DEFAULT_BACKEND_URL = "http://localhost:38429";

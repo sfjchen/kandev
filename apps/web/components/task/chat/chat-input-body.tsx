@@ -26,6 +26,7 @@ import {
 } from "@/lib/plugins/composer-capability";
 import type { PluginComposerCapability } from "@/lib/plugins/types";
 import { useComposerActivity, useComposerFocus } from "./composer-disclosure";
+import { useOptionalToast } from "@/components/toast-provider";
 import { shouldCancelAgentWithEscape } from "./chat-escape-cancel";
 import { wasEscapeClaimedByDialog } from "@/hooks/use-clarification-escape-guard";
 import { useOptionalAppStoreApi } from "@/components/state-provider";
@@ -276,6 +277,19 @@ function ChatInputEditorField({
   );
 }
 
+/**
+ * Returns the submit handler for the keyboard shortcut. While sending is blocked (a session still starting, an
+ * upload or prompt enhancement in flight) the shortcut shows why in a toast instead of doing nothing.
+ */
+function useGuardedSubmit(canSubmit: boolean, submit: () => void, reason: string | undefined) {
+  const { t } = useTranslation("now");
+  const toast = useOptionalToast()?.toast;
+  return useCallback(() => {
+    if (canSubmit) submit();
+    else toast?.({ title: reason ?? t("cannotSendYet") });
+  }, [canSubmit, submit, reason, t, toast]);
+}
+
 export function ChatInputEditorArea(p: ChatInputEditorAreaProps) {
   useComposerActivity({ busy: Boolean(p.isEnhancingPrompt) });
   const { t } = useTranslation("chat");
@@ -291,7 +305,10 @@ export function ChatInputEditorArea(p: ChatInputEditorAreaProps) {
   const hasContent = value.trim().length > 0 || userContextCount > 0;
   // Block submit while enhancing prompt, but keep editor editable for programmatic updates
   const canSubmit = !isEnhancingPrompt && !p.submitDisabled;
-  const wrappedSubmit = canSubmit ? handleSubmitWithReset : () => {};
+  const submitDisabledReason = p.hasPendingAttachmentUploads
+    ? t("chat:attachmentUploadPendingSubmit")
+    : p.submitDisabledReason;
+  const wrappedSubmit = useGuardedSubmit(canSubmit, handleSubmitWithReset, submitDisabledReason);
   // The send button, like the submit shortcut, sends a visible suggestion from an empty draft.
   const toolbarSubmit = canSubmit
     ? () => {
@@ -324,9 +341,6 @@ export function ChatInputEditorArea(p: ChatInputEditorAreaProps) {
   );
 
   const composerCapability = useChatPluginComposer(composerPluginOptions(p, hasContent));
-  const submitDisabledReason = p.hasPendingAttachmentUploads
-    ? t("chat:attachmentUploadPendingSubmit")
-    : p.submitDisabledReason;
   const pendingPlanReason = p.hasPendingAttachmentUploads ? submitDisabledReason : undefined;
   const handleAttachFiles = useCallback(() => fileInputRef.current?.click(), [fileInputRef]);
   return (

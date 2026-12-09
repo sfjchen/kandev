@@ -9,14 +9,23 @@ import { fetchJobs, type Jobs } from "@/lib/now/pending";
 
 /**
  * Returns the latest value of a periodic read, or null until the first one lands. A failed read keeps the last
- * value; a missing plugin never yields one, so its part of the header stays hidden.
+ * value; a missing plugin never yields one, so its part of the header stays hidden. Only the newest read may
+ * land, so a slow poll cannot overwrite a fresher one started on a visibility wake.
  */
 function usePoll<T>(read: (signal: AbortSignal) => Promise<T>, everyMs: number): T | null {
   const [value, setValue] = useState<T | null>(null);
   useEffect(() => {
     const ctl = new AbortController();
+    let seq = 0;
     const load = () => {
-      if (!document.hidden) read(ctl.signal).then(setValue, () => {});
+      if (document.hidden) return;
+      const mine = ++seq;
+      read(ctl.signal).then(
+        (v) => {
+          if (mine === seq) setValue(v);
+        },
+        () => {},
+      );
     };
     load();
     const id = setInterval(load, everyMs);
