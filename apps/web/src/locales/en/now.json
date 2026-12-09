@@ -18,5 +18,8 @@
   "replyHint": "Reply (r)",
   "doneHint": "Mark done (e)",
   "unread": "Unread",
-  "all": "All"
+  "all": "All",
+  "quotaStale": "Last reading {{age}} ago. {{error}}",
+  "quotaAsOf": "{{age}} ago",
+  "quotaNone": "no reading yet"
 }
