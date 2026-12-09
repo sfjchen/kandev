@@ -62,6 +62,7 @@
   "failedToMoveQueuedToNewTask": "新しいタスクを開始できませんでした",
   "moveQueuedToNewTask": "新しいタスクとして開始",
   "openNewTask": "開く",
+  "queuedAlreadySent": "このチャットに送信済みのため、新しいタスクは開始されませんでした。",
   "queuedMovedToNewTask": "新しいタスクとして開始しました",
   "restoreClarificationPanel": "復元",
   "expandMessage": "メッセージを展開",

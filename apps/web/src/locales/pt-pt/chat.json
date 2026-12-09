@@ -62,6 +62,7 @@
   "failedToMoveQueuedToNewTask": "Não foi possível iniciar uma nova tarefa",
   "moveQueuedToNewTask": "Iniciar como nova tarefa",
   "openNewTask": "Abrir",
+  "queuedAlreadySent": "Já foi enviada para esta conversa, por isso não foi iniciada nenhuma tarefa nova.",
   "queuedMovedToNewTask": "Iniciada como nova tarefa",
   "restoreClarificationPanel": "Restaurar",
   "expandMessage": "Expandir a mensagem",
