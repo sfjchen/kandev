@@ -8,6 +8,11 @@ import {
 } from "@/lib/types/http";
 import { groupActivityMessages } from "./chat-activity";
 import {
+  filterToolSteps,
+  useToolStepsView,
+  type ToolStepsView,
+} from "@/components/task/chat/tool-steps";
+import {
   findPendingClarification,
   findPendingClarificationGroup,
   type PendingClarificationScope,
@@ -318,19 +323,24 @@ function canAnchorPrepareProgress(messages: Message[], hasOlderMessages: boolean
 function buildGroupedItemsForHook(args: {
   compactActivity?: boolean;
   regularMessages: Message[];
+  toolSteps: ToolStepsView;
   allSessionMessages: Message[];
   resolvedSessionId: string | null;
   hasOlderMessages: boolean;
   lastAgentError?: LastAgentError | null;
 }): RenderItem[] {
   return insertLastAgentErrorItem(
-    buildGroupedRenderItems(args.regularMessages, args.resolvedSessionId, {
-      compactActivity: args.compactActivity,
-      canAnchorPrepareProgress: canAnchorPrepareProgress(
-        args.allSessionMessages,
-        args.hasOlderMessages,
-      ),
-    }),
+    buildGroupedRenderItems(
+      filterToolSteps(args.regularMessages, args.toolSteps),
+      args.resolvedSessionId,
+      {
+        compactActivity: args.compactActivity,
+        canAnchorPrepareProgress: canAnchorPrepareProgress(
+          args.allSessionMessages,
+          args.hasOlderMessages,
+        ),
+      },
+    ),
     args.resolvedSessionId,
     args.lastAgentError,
     args.allSessionMessages,
@@ -623,8 +633,10 @@ function useGroupedRows(
   resolvedSessionId: string | null,
   options: ProcessedMessagesOptions,
 ) {
+  const toolSteps = useToolStepsView();
   return useMemo<RenderItem[]>(() => {
     return buildGroupedItemsForHook({
+      toolSteps,
       compactActivity: options.compactActivity,
       regularMessages: pairLocalCodexPolicyWarnings(regularMessages, options.localStatusMessages),
       allSessionMessages: messages,
@@ -634,6 +646,7 @@ function useGroupedRows(
     });
   }, [
     regularMessages,
+    toolSteps,
     resolvedSessionId,
     messages,
     options.compactActivity,

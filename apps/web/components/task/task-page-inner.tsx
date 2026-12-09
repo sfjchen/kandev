@@ -54,6 +54,7 @@ import { AgentProjectReportDialog } from "@/components/agent-projects/agent-proj
 import type { Canvas } from "@/lib/api/domains/canvas-api";
 import type { TaskCanvasesLoadStatus } from "@/hooks/domains/task/use-task-canvases";
 import { useTaskStatusSummary } from "@/hooks/domains/task/use-task-status-summary";
+import { useTaskTabTitle } from "@/hooks/domains/task/use-task-tab-title";
 import {
   TaskNavigationReadFeedback,
   type TaskNavigationReadRecovery,
@@ -425,6 +426,7 @@ export function TaskPageInner(props: TaskPageInnerProps) {
     automaticRecoveryOwnedByChat,
     hasPageLevelMobileFeedback,
   } = useTaskPageDerivedProps(props, taskMoveError);
+  useTaskTabTitle(task, effectiveSessionId);
   if (!task) return null;
 
   const focus = resolveSpriteFocus(props, bootstrapRecoveryError);

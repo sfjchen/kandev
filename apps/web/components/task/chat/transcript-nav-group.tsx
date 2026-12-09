@@ -1,9 +1,16 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { IconListDetails, IconMessage } from "@tabler/icons-react";
 import { ShareButton } from "@/components/task/share/share-button";
+import { useToolSteps } from "@/components/theme/appearance";
 import { JumpToLatestButton } from "./jump-to-latest-button";
-import { ScrollToLastPromptButton, ScrollToStartButton } from "./scroll-to-last-prompt-button";
+import {
+  ScrollToLastPromptButton,
+  ScrollToStartButton,
+  TranscriptScrollButton,
+} from "./scroll-to-last-prompt-button";
 
 export type TranscriptNavGroupProps = {
   canShare: boolean;
@@ -22,7 +29,24 @@ export type TranscriptNavGroupProps = {
   usageControl?: ReactNode;
 };
 
-/** Transcript navigation, optional Usage entry point, and Share in status-row order. */
+/**
+ * Toggles the transcript between replies only and every agent step.
+ */
+function StepsToggle() {
+  const { t } = useTranslation("appearance");
+  const [steps, setSteps] = useToolSteps();
+  const showing = steps === "all";
+  return (
+    <TranscriptScrollButton
+      onClick={() => setSteps(showing ? "hide_all" : "all")}
+      label={showing ? t("hideSteps") : t("showSteps")}
+      testId="tool-steps-toggle"
+      Icon={showing ? IconMessage : IconListDetails}
+    />
+  );
+}
+
+/** Transcript navigation, the agent steps toggle, optional Usage entry point, and Share in status-row order. */
 export function TranscriptNavGroup({
   canShare,
   taskId,
@@ -60,6 +84,7 @@ export function TranscriptNavGroup({
           )}
         </div>
       )}
+      <StepsToggle />
       {usageControl}
       {canShare && taskId && sessionId && (
         <ShareButton taskId={taskId} sessionId={sessionId} iconOnly />

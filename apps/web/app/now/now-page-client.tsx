@@ -2,7 +2,7 @@
  * The Now screen: 1 glanceable page with what needs the user first, then finished work to
  * review, then a compact list of running agents. Everything else stays behind the Board link.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconCircleCheck, IconLayoutKanban } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
@@ -14,7 +14,7 @@ import { useJobs, useQuota } from "@/hooks/domains/now/use-meters";
 import { useRouter } from "@/lib/routing/client-router";
 import { linkToTask, linkToTaskOverview } from "@/lib/links";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
-import { buildNowFeed, countByRepo, type Dismissed, type NowItem } from "@/lib/now/now-feed";
+import { buildNowFeed, countByRepo, nextNeeds, type Dismissed, type NowItem } from "@/lib/now/now-feed";
 import { pendingCounts, pendingLine, type StuckJob } from "@/lib/now/pending";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
@@ -231,11 +231,11 @@ function Footer({ rest, dismissed, onBoard, onRestore }: { rest: number; dismiss
   return (
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-3 pt-3 text-xs text-muted-foreground">
       <span className="flex gap-4">
-        <button type="button" onClick={onBoard} className="hover:text-foreground">
+        <button type="button" onClick={onBoard} className="hover:text-foreground [@media(pointer:coarse)]:min-h-11">
           {t("restLink", { count: rest })}
         </button>
         {dismissed > 0 && (
-          <button type="button" onClick={onRestore} className="hover:text-foreground">
+          <button type="button" onClick={onRestore} className="hover:text-foreground [@media(pointer:coarse)]:min-h-11">
             {t("showDismissed", { count: dismissed })}
           </button>
         )}
@@ -243,6 +243,20 @@ function Footer({ rest, dismissed, onBoard, onRestore }: { rest: number; dismiss
       <span className="hidden font-mono text-[11px] sm:inline">{t("keysHint")}</span>
     </footer>
   );
+}
+
+/**
+ * Tracks the focused row by task id, so polls that reorder rows keep focus on the same task. When that task leaves
+ * the list, focus stays at its last position. Returns the index, an index setter for j/k and an id setter.
+ */
+function useRowFocus(items: NowItem[]) {
+  const [focusId, setFocusId] = useState<string | null>(null);
+  const last = useRef(0);
+  const found = items.findIndex((i) => i.task.id === focusId);
+  const focus = found >= 0 ? found : Math.min(last.current, Math.max(0, items.length - 1));
+  last.current = focus;
+  const setFocus = useCallback((i: number) => setFocusId(items[i]?.task.id ?? null), [items]);
+  return { focus, setFocus, setFocusId };
 }
 
 /**
@@ -259,7 +273,7 @@ export function NowPageClient() {
   const chips = useChips(feed.tasks, feed.repos, dis.dismissed);
   const view = useMemo(() => buildNowFeed(feed.tasks, repoFilter, dis.dismissed), [feed.tasks, repoFilter, dis.dismissed]);
   const flat = useMemo(() => [...view.needs, ...view.review, ...view.running], [view]);
-  const [focus, setFocus] = useState(0);
+  const { focus, setFocus, setFocusId } = useRowFocus(flat);
   const acts = useRowActions(feed);
   const all = useMemo(() => buildNowFeed(feed.tasks, null, dis.dismissed), [feed.tasks, dis.dismissed]);
   const allNeeds = all.needs.length;
@@ -268,13 +282,27 @@ export function NowPageClient() {
   const { setReplyFor } = acts;
   const dismiss = useCallback(
     (item: NowItem) => {
+      const at = flat.indexOf(item);
+      const next = flat[at + 1] ?? flat[at - 1];
+      const hadFocus = Boolean(document.activeElement?.closest(`li[data-task-id="${CSS.escape(item.task.id)}"]`));
       hide(item);
       setReplyFor((cur) => (cur === item.task.id ? null : cur));
+      if (!next) return;
+      setFocusId(next.task.id);
+      const link = () => document.querySelector<HTMLElement>(`li[data-task-id="${CSS.escape(next.task.id)}"] a`);
+      if (hadFocus) requestAnimationFrame(() => link()?.focus());
     },
-    [hide, setReplyFor],
+    [flat, hide, setReplyFor, setFocusId],
+  );
+  const replyNext = useCallback(
+    (item: NowItem) => {
+      const next = nextNeeds(view.needs, item.task.id);
+      setReplyFor((cur) => (cur === item.task.id ? (next?.task.id ?? null) : cur));
+      if (next) setFocusId(next.task.id);
+    },
+    [view.needs, setReplyFor, setFocusId],
   );
   useNowKeys({ items: flat, focus, setFocus, ...acts, dismiss });
-  useEffect(() => setFocus((f) => Math.min(f, Math.max(0, flat.length - 1))), [flat.length]);
 
   const pickFilter = (id: string | null) => {
     setRepoFilter(id);
@@ -294,6 +322,7 @@ export function NowPageClient() {
         onDismiss={() => dismiss(item)}
         onToggleReply={(open) => acts.setReplyFor(open ? item.task.id : null)}
         onReply={(text) => acts.reply(item, text)}
+        onReplyNext={() => replyNext(item)}
         onFocus={() => setFocus(idx)}
       />
     );

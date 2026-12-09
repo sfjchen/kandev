@@ -2,7 +2,7 @@
  * Tests the Now header's pending counts, their line, dismissal in the feed and pruning of dismissals.
  */
 import { describe, expect, it } from "vitest";
-import { buildNowFeed, classifyTask, dismissKey, type NowTask } from "./now-feed";
+import { buildNowFeed, classifyTask, dismissKey, pruneDismissed, type NowTask } from "./now-feed";
 import { pendingCounts, pendingLine } from "./pending";
 
 const T0 = "2026-12-01T10:00:00Z";
@@ -37,7 +37,10 @@ const TASKS = [
   task({ id: "f", status_summary: err }),
   task({ id: "r", primary_session_state: "RUNNING" }),
   task({ id: "w1", status_summary: wait("2026-12-01T14:00:00Z") }),
-  task({ id: "w2", status_summary: wait("2026-12-01T12:30:00Z") }),
+  task({
+    id: "w2",
+    status_summary: { ...wait("2026-12-01T12:30:00Z"), active_error: err.active_error },
+  }),
 ];
 
 describe("pendingCounts", () => {
@@ -64,7 +67,7 @@ describe("pendingCounts", () => {
 });
 
 describe("dismissal", () => {
-  it("hides a dismissed row until its band, reason or state start changes", () => {
+  it("hides a dismissed row until its band, reason or state mark changes", () => {
     const key = dismissKey(classifyTask(TASKS[0]));
     const feed = buildNowFeed(TASKS, null, { q: key });
     expect(feed.needs.map((i) => i.task.id)).toEqual(["f"]);
@@ -84,5 +87,38 @@ describe("dismissal", () => {
     const d = { r: dismissKey(classifyTask(running)) };
     expect(buildNowFeed([running], null, d).running).toHaveLength(0);
     expect(buildNowFeed([asking], null, d).needs).toHaveLength(1);
+  });
+
+  it("keeps a running row hidden while its activity moves", () => {
+    const at = (t: string) =>
+      task({
+        id: "r",
+        primary_session_id: "s1",
+        primary_session_state: "RUNNING",
+        status_summary: { revision: 1, updated_at: t, last_activity_at: t },
+      });
+    const d = { r: dismissKey(classifyTask(at(T0))) };
+    expect(buildNowFeed([at("2026-12-01T11:00:00Z")], null, d).running).toHaveLength(0);
+  });
+
+  it("drops a dismissal once its task changes state, so a round trip does not re-hide it", () => {
+    const running = task({ id: "r", primary_session_state: "RUNNING" });
+    const asking = { ...running, primary_session_pending_action: "permission" as const };
+    const d = { r: dismissKey(classifyTask(running)), gone: "x" };
+    expect(pruneDismissed(d, [asking])).toEqual({ gone: "x" });
+    expect(pruneDismissed(d, [running], true)).toEqual({ r: d.r });
+  });
+
+  it("brings back a dismissed question when the agent asks again in the same session", () => {
+    const ask = (t: string) =>
+      task({
+        id: "q",
+        primary_session_id: "s1",
+        primary_session_pending_action: "clarification",
+        status_summary: { revision: 1, updated_at: t, last_activity_at: t },
+      });
+    const d = { q: dismissKey(classifyTask(ask(T0))) };
+    expect(buildNowFeed([ask(T0)], null, d).needs).toHaveLength(0);
+    expect(buildNowFeed([ask("2026-12-01T11:00:00Z")], null, d).needs).toHaveLength(1);
   });
 });

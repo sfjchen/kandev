@@ -21,7 +21,7 @@ type TranscriptScrollButtonProps = {
 };
 
 /** Shared transcript-jump button. Each destination owns its distinct icon. */
-function TranscriptScrollButton({
+export function TranscriptScrollButton({
   onClick,
   label,
   testId,

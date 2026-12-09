@@ -1,5 +1,5 @@
 /**
- * Color palette and text size for this device. Both live in localStorage, apply as data attributes on <html>
+ * Color palette, text size and chat step visibility for this device. Both live in localStorage, apply as data attributes on <html>
  * (data-palette with data-mode, and data-text-size), and are read before first paint by the script in index.html,
  * so the page never flashes the default colors. The palettes' colors are in app/palettes.css.
  */
@@ -8,6 +8,8 @@ import { STORAGE_KEYS } from "@/lib/settings/constants";
 
 export type PaletteId = "claude" | "claude-code" | "paper" | "slate" | "t3" | "original";
 export type TextSize = "compact" | "default" | "large";
+/** Which agent steps (tool calls, thinking, subagents, text between them) the chat shows. Replies only by default. */
+export type ToolSteps = "all" | "hide_successful" | "hide_all";
 
 /** Palettes in ranked order; names and blurbs are in the "appearance" locale namespace. */
 export const PALETTES: { id: PaletteId; recommended?: boolean }[] = [
@@ -20,6 +22,7 @@ export const PALETTES: { id: PaletteId; recommended?: boolean }[] = [
 ];
 
 export const TEXT_SIZES: TextSize[] = ["compact", "default", "large"];
+export const TOOL_STEPS: ToolSteps[] = ["all", "hide_successful", "hide_all"];
 
 export const DEFAULT_PALETTE: PaletteId = "claude";
 const CHANGE = "kandev:appearance";
@@ -77,6 +80,18 @@ export function useTextSize(): [TextSize, (id: TextSize) => void] {
     () => "default" as TextSize,
   );
   return [id, (next) => save(STORAGE_KEYS.TEXT_SIZE, next)];
+}
+
+/**
+ * Returns which agent steps the chat shows and a setter that saves it and re-renders every chat at once.
+ */
+export function useToolSteps(): [ToolSteps, (id: ToolSteps) => void] {
+  const id = useSyncExternalStore(
+    subscribe,
+    () => read(STORAGE_KEYS.TOOL_STEPS, TOOL_STEPS, "hide_all"),
+    () => "hide_all" as ToolSteps,
+  );
+  return [id, (next) => save(STORAGE_KEYS.TOOL_STEPS, next)];
 }
 
 /**

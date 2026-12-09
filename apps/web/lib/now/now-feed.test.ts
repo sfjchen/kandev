@@ -2,7 +2,14 @@
  * Tests the Now feed's classification, ordering and repo counts.
  */
 import { describe, expect, it } from "vitest";
-import { buildNowFeed, classifyTask, countByRepo, shortAge, type NowTask } from "./now-feed";
+import {
+  buildNowFeed,
+  classifyTask,
+  countByRepo,
+  nextNeeds,
+  shortAge,
+  type NowTask,
+} from "./now-feed";
 
 const T0 = "2026-12-01T10:00:00Z";
 
@@ -25,7 +32,9 @@ function task(over: Partial<NowTask>): NowTask {
 
 describe("classifyTask", () => {
   it("puts permission and clarification requests in needs-you", () => {
-    expect(classifyTask(task({ primary_session_pending_action: "permission" })).reason).toBe("approval");
+    expect(classifyTask(task({ primary_session_pending_action: "permission" })).reason).toBe(
+      "approval",
+    );
     expect(classifyTask(task({ task_pending_action: "clarification" })).reason).toBe("question");
   });
 
@@ -49,7 +58,11 @@ describe("classifyTask", () => {
         status_summary: {
           revision: 1,
           updated_at: T0,
-          quota_wait: { session_id: "s", reason: "quota_limited", deadline: "2026-12-01T12:00:00Z" },
+          quota_wait: {
+            session_id: "s",
+            reason: "quota_limited",
+            deadline: "2026-12-01T12:00:00Z",
+          },
         },
       }),
     );
@@ -57,14 +70,22 @@ describe("classifyTask", () => {
   });
 
   it("prefers live work over a stale error and flags failed or blocked tasks", () => {
-    const stale = { revision: 1, updated_at: T0, turn_error: { stamp: "x", occurred_at: T0, preview: "old" } };
-    expect(classifyTask(task({ primary_session_state: "RUNNING", status_summary: stale })).bucket).toBe("running");
+    const stale = {
+      revision: 1,
+      updated_at: T0,
+      turn_error: { stamp: "x", occurred_at: T0, preview: "old" },
+    };
+    expect(
+      classifyTask(task({ primary_session_state: "RUNNING", status_summary: stale })).bucket,
+    ).toBe("running");
     expect(classifyTask(task({ state: "FAILED", session_count: 0 })).reason).toBe("failed");
     expect(classifyTask(task({ state: "BLOCKED" })).reason).toBe("blocked");
   });
 
   it("sends finished work to review and backlog or done to rest", () => {
-    expect(classifyTask(task({ state: "REVIEW", primary_session_state: "WAITING_FOR_INPUT" })).bucket).toBe("review");
+    expect(
+      classifyTask(task({ state: "REVIEW", primary_session_state: "WAITING_FOR_INPUT" })).bucket,
+    ).toBe("review");
     expect(classifyTask(task({ state: "TODO", session_count: 0 })).bucket).toBe("rest");
     expect(classifyTask(task({ state: "COMPLETED" })).bucket).toBe("rest");
   });
@@ -75,7 +96,11 @@ describe("buildNowFeed", () => {
     const tasks = [
       task({ id: "new", task_pending_action: "clarification", updated_at: "2026-12-01T11:00:00Z" }),
       task({ id: "old", task_pending_action: "clarification", updated_at: "2026-12-01T09:00:00Z" }),
-      task({ id: "other", task_pending_action: "permission", repositories: [{ repository_id: "r2" }] }),
+      task({
+        id: "other",
+        task_pending_action: "permission",
+        repositories: [{ repository_id: "r2" }],
+      }),
       task({ id: "rest", state: "TODO", session_count: 0 }),
     ];
     const feed = buildNowFeed(tasks);
@@ -83,6 +108,25 @@ describe("buildNowFeed", () => {
     expect(feed.restCount).toBe(1);
     expect(buildNowFeed(tasks, "r2").needs.map((i) => i.task.id)).toEqual(["other"]);
     expect(countByRepo(tasks).get("r1")).toEqual({ active: 2, needs: 2 });
+  });
+
+  it("moves a reply on to the next answerable needs-you row, skipping approvals and wrapping", () => {
+    const ask = (id: string, at: string) =>
+      task({ id, primary_session_id: "s", task_pending_action: "clarification", updated_at: at });
+    const tasks = [
+      ask("a", "2026-12-01T09:00:00Z"),
+      task({
+        id: "p",
+        primary_session_id: "s",
+        task_pending_action: "permission",
+        updated_at: "2026-12-01T10:00:00Z",
+      }),
+      ask("b", "2026-12-01T11:00:00Z"),
+    ];
+    const needs = buildNowFeed(tasks).needs;
+    expect(nextNeeds(needs, "a")?.task.id).toBe("b");
+    expect(nextNeeds(needs, "b")?.task.id).toBe("a");
+    expect(nextNeeds(needs.slice(0, 2), "a")).toBeNull();
   });
 });
 

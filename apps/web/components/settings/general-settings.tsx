@@ -1,7 +1,7 @@
 "use client";
 import { ThemeSettingsCard } from "./theme-settings-card";
 import { ImagePreviewDefaultsSettings } from "./image-preview-defaults-settings";
-import { PalettePicker, TextSizeRow } from "./palette-picker";
+import { PalettePicker, TextSizeRow, ToolStepsRow } from "./palette-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "@/components/theme/app-theme";
@@ -186,6 +186,7 @@ function AppearanceThemeSection({
       <ThemeSettingsCard theme={theme} isDirty={isThemeDirty} onChange={onThemeChange} />
       <PalettePicker />
       <TextSizeRow />
+      <ToolStepsRow />
       <RichOutputMotionSettingsCard
         enabled={richOutputAnimationsEnabled}
         isDirty={isRichOutputMotionDirty}

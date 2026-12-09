@@ -22,7 +22,7 @@ import { Button } from "@kandev/ui/button";
 import { Textarea } from "@kandev/ui/textarea";
 import TaskLink from "@/components/routing/task-link";
 import { cn } from "@/lib/utils";
-import { shortAge, type NowItem, type NowReason } from "@/lib/now/now-feed";
+import { canReply, shortAge, type NowItem, type NowReason } from "@/lib/now/now-feed";
 
 type ReasonLook = {
   icon: typeof IconEye;
@@ -104,19 +104,27 @@ type RowProps = {
   onDismiss: () => void;
   onToggleReply: (open: boolean) => void;
   onReply: (text: string) => Promise<void>;
+  /** Opens the reply box on the next row that needs the user, or closes this one when none is left. */
+  onReplyNext: () => void;
   onFocus: () => void;
 };
 
+/** Grows row buttons to a 44px target on touch screens. */
+const TAP = "[@media(pointer:coarse)]:size-11";
+
 /**
  * Shows the inline reply box. With a keyboard, Enter sends and Shift+Enter adds a line; on touch
- * screens Enter adds a line and the button sends. Escape closes. 16px text avoids iOS focus zoom.
+ * screens Enter adds a line and the button sends. Cmd/Ctrl+Enter sends and moves on to the next row that
+ * needs the user. Escape closes. 16px text avoids iOS focus zoom.
  */
 function ReplyBox({
   onReply,
   onClose,
+  onNext,
 }: {
   onReply: (text: string) => Promise<void>;
   onClose: () => void;
+  onNext: () => void;
 }) {
   const { t } = useTranslation("now");
   const [text, setText] = useState("");
@@ -125,13 +133,14 @@ function ReplyBox({
   const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
   useEffect(() => ref.current?.focus(), []);
 
-  const submit = async () => {
+  const submit = async (next: boolean) => {
     const body = text.trim();
     if (!body || busy) return;
     setBusy(true);
     try {
       await onReply(body);
-      onClose();
+      if (next) onNext();
+      else onClose();
     } finally {
       setBusy(false);
     }
@@ -139,10 +148,11 @@ function ReplyBox({
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     e.stopPropagation();
     if (e.key === "Escape") onClose();
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !coarse) {
-      e.preventDefault();
-      void submit();
-    }
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    const next = e.metaKey || e.ctrlKey;
+    if (!next && coarse) return;
+    e.preventDefault();
+    void submit(next);
   };
   return (
     <div className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 mt-2 flex items-end gap-2 pl-7">
@@ -158,7 +168,8 @@ function ReplyBox({
       />
       <Button
         size="icon-lg"
-        onClick={() => void submit()}
+        className={TAP}
+        onClick={() => void submit(false)}
         disabled={busy || !text.trim()}
         aria-label={t("sendReply")}
       >
@@ -179,13 +190,13 @@ function RowActions({
   replyOpen,
 }: Pick<RowProps, "item" | "onDone" | "onDismiss" | "onToggleReply" | "replyOpen">) {
   const { t } = useTranslation("now");
-  const canReply = item.reason !== "approval" && Boolean(item.task.primary_session_id);
   return (
     <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-data-[focused=true]:opacity-100">
-      {canReply && (
+      {canReply(item) && (
         <Button
           variant="ghost"
           size="icon-lg"
+          className={TAP}
           aria-label={t("replyHint")}
           title={t("replyHint")}
           aria-pressed={replyOpen}
@@ -203,7 +214,7 @@ function RowActions({
           size="icon-lg"
           aria-label={t("doneHint")}
           title={t("doneHint")}
-          className="hover:text-success"
+          className={cn(TAP, "hover:text-success")}
           onClick={(e) => {
             e.stopPropagation();
             onDone();
@@ -215,6 +226,7 @@ function RowActions({
       <Button
         variant="ghost"
         size="icon-lg"
+        className={TAP}
         aria-label={t("dismissHint")}
         title={t("dismissHint")}
         onClick={(e) => {
@@ -272,6 +284,7 @@ export function NowRow(props: RowProps) {
   return (
     <li
       data-focused={focused}
+      data-task-id={item.task.id}
       className={cn(
         "group relative rounded-md px-3 transition-colors duration-150 motion-safe:animate-in motion-safe:fade-in-0",
         compact ? "py-2.5 sm:py-1.5" : "py-2.5",
@@ -326,7 +339,9 @@ export function NowRow(props: RowProps) {
         </TaskLink>
         <RowActions {...props} />
       </div>
-      {replyOpen && <ReplyBox onReply={props.onReply} onClose={() => props.onToggleReply(false)} />}
+      {replyOpen && (
+        <ReplyBox onReply={props.onReply} onClose={() => props.onToggleReply(false)} onNext={props.onReplyNext} />
+      )}
     </li>
   );
 }

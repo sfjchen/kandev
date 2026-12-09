@@ -60,11 +60,58 @@ export type NowFeed = {
 export type Dismissed = Record<string, string>;
 
 /**
- * Returns what a dismissal remembers about a row: its band, reason and state start. A change in any of them,
+ * Returns the task's newest error, or null when it has none.
+ */
+function newestError(s: TaskStatusSummary | null | undefined) {
+  return s?.active_error ?? s?.task_error ?? s?.turn_error ?? null;
+}
+
+/**
+ * Returns the newest error preview on the task, or null when it has none.
+ */
+function errorPreview(summary: TaskStatusSummary | null | undefined): string | null {
+  const err = newestError(summary);
+  return err ? err.preview || "Failed" : null;
+}
+
+/**
+ * Returns what marks the row's current state apart from earlier spells of the same band and reason: the error
+ * stamp for a failure, the retry deadline for a usage limit, the primary session for live or queued work (whose
+ * activity time moves while it runs), and otherwise the state start, which holds still while the task waits on
+ * the user and moves when the agent asks again.
+ */
+function stateMark(item: Pick<NowItem, "reason" | "task" | "since">): string {
+  if (item.reason === "failed")
+    return newestError(item.task.status_summary)?.stamp ?? item.task.primary_session_id ?? "";
+  if (item.reason === "quota") return item.task.status_summary?.quota_wait?.deadline ?? "";
+  if (item.reason === "running" || item.reason === "queued")
+    return item.task.primary_session_id ?? "";
+  return item.since;
+}
+
+/**
+ * Returns what a dismissal remembers about a row: its band, reason and state mark. A change in any of them,
  * such as a running task asking for permission, brings the row back.
  */
-export function dismissKey(item: Pick<NowItem, "bucket" | "reason" | "since">): string {
-  return `${item.bucket}:${item.reason ?? ""}:${item.since}`;
+export function dismissKey(item: Pick<NowItem, "bucket" | "reason" | "task" | "since">): string {
+  return `${item.bucket}:${item.reason ?? ""}:${stateMark(item)}`;
+}
+
+/**
+ * Drops dismissals whose task changed state since. With dropMissing, also drops tasks absent from the list; a
+ * partial list (still loading) should keep them.
+ */
+export function pruneDismissed(
+  dismissed: Dismissed,
+  tasks: NowTask[],
+  dropMissing = false,
+): Dismissed {
+  const live = new Map(tasks.map((t) => [t.id, dismissKey(classifyTask(t))]));
+  const kept = Object.entries(dismissed).filter(([id, k]) => {
+    const cur = live.get(id);
+    return cur === undefined ? !dropMissing : cur === k;
+  });
+  return Object.fromEntries(kept);
 }
 
 /**
@@ -75,15 +122,12 @@ function isDismissed(item: NowItem, dismissed: Dismissed): boolean {
 }
 
 const LIVE_STATES: ReadonlySet<string> = new Set(["RUNNING", "STARTING"]);
-const RESTING_TASK_STATES: ReadonlySet<string> = new Set(["COMPLETED", "CANCELLED", "TODO", "CREATED"]);
-
-/**
- * Returns the newest error preview on the task, or null when it has none.
- */
-function errorPreview(summary: TaskStatusSummary | null | undefined): string | null {
-  const err = summary?.active_error ?? summary?.task_error ?? summary?.turn_error ?? null;
-  return err ? err.preview || "Failed" : null;
-}
+const RESTING_TASK_STATES: ReadonlySet<string> = new Set([
+  "COMPLETED",
+  "CANCELLED",
+  "TODO",
+  "CREATED",
+]);
 
 /**
  * Picks the timestamp the task's current state started at, falling back to its last update.
@@ -99,7 +143,8 @@ function stateSince(task: NowTask): string {
 function activityLine(task: NowTask): string {
   const s = task.status_summary;
   const parts: string[] = [];
-  if (s?.foreground_activity) parts.push(s.foreground_activity === "generating" ? "Working" : "Background work");
+  if (s?.foreground_activity)
+    parts.push(s.foreground_activity === "generating" ? "Working" : "Background work");
   const subs = s?.active_subagent_count ?? task.active_subagent_count ?? 0;
   if (subs > 0) parts.push(`${subs} subagent${subs === 1 ? "" : "s"}`);
   return parts.join(" · ") || "Working";
@@ -121,8 +166,10 @@ type Verdict = Pick<NowItem, "bucket" | "reason" | "preview">;
  */
 function pendingVerdict(task: NowTask): Verdict | null {
   const pending = task.primary_session_pending_action ?? task.task_pending_action ?? null;
-  if (pending === "permission") return { bucket: "needs", reason: "approval", preview: "Wants permission to continue" };
-  if (pending === "clarification") return { bucket: "needs", reason: "question", preview: "Asked you a question" };
+  if (pending === "permission")
+    return { bucket: "needs", reason: "approval", preview: "Wants permission to continue" };
+  if (pending === "clarification")
+    return { bucket: "needs", reason: "question", preview: "Asked you a question" };
   return null;
 }
 
@@ -142,7 +189,10 @@ function problemVerdict(task: NowTask): Verdict | null {
  * Reports whether the task has an agent working right now.
  */
 function isLive(task: NowTask): boolean {
-  return Boolean(task.status_summary?.has_running_session) || LIVE_STATES.has(task.primary_session_state ?? "");
+  return (
+    Boolean(task.status_summary?.has_running_session) ||
+    LIVE_STATES.has(task.primary_session_state ?? "")
+  );
 }
 
 /**
@@ -175,17 +225,27 @@ function reviewVerdict(task: NowTask, unread: boolean): Verdict | null {
 
 /**
  * Classifies 1 task into its Now bucket. Order: a pending question or approval, then live work
- * (so a stale error does not pin a re-running task), then failures, waits, review and rest.
+ * (so a stale error does not pin a re-running task), then usage-limit and launch waits (which can carry the
+ * error that parked them), failures, review and rest.
  */
 export function classifyTask(task: NowTask): NowItem {
-  const unread = (task.status_summary?.unread_session_ids?.length ?? 0) > 0 && task.state !== "COMPLETED";
-  const live: Verdict | null = isLive(task) ? { bucket: "running", reason: "running", preview: activityLine(task) } : null;
+  const unread =
+    (task.status_summary?.unread_session_ids?.length ?? 0) > 0 && task.state !== "COMPLETED";
+  const live: Verdict | null = isLive(task)
+    ? { bucket: "running", reason: "running", preview: activityLine(task) }
+    : null;
   const verdict: Verdict = pendingVerdict(task) ??
     live ??
-    problemVerdict(task) ??
     waitingVerdict(task) ??
+    problemVerdict(task) ??
     reviewVerdict(task, unread) ?? { bucket: "rest", reason: null, preview: "" };
-  return { task, ...verdict, since: stateSince(task), unread, repoId: task.repositories?.[0]?.repository_id ?? null };
+  return {
+    task,
+    ...verdict,
+    since: stateSince(task),
+    unread,
+    repoId: task.repositories?.[0]?.repository_id ?? null,
+  };
 }
 
 /**
@@ -201,7 +261,11 @@ function ms(iso: string): number {
  * running longest first, and an optional repo filter narrows every band. A dismissed row stays out
  * until its state changes (see dismissKey).
  */
-export function buildNowFeed(tasks: NowTask[], repoFilter: string | null = null, dismissed: Dismissed = {}): NowFeed {
+export function buildNowFeed(
+  tasks: NowTask[],
+  repoFilter: string | null = null,
+  dismissed: Dismissed = {},
+): NowFeed {
   const feed: NowFeed = { needs: [], review: [], running: [], restCount: 0, dismissedCount: 0 };
   for (const task of tasks) {
     const item = classifyTask(task);
@@ -220,9 +284,30 @@ export function buildNowFeed(tasks: NowTask[], repoFilter: string | null = null,
 }
 
 /**
+ * Reports whether the user can answer a row inline: it has a session and is not waiting on an approval, which
+ * takes its own buttons on the task page.
+ */
+export function canReply(item: NowItem): boolean {
+  return item.reason !== "approval" && Boolean(item.task.primary_session_id);
+}
+
+/**
+ * Returns the next needs-you row the user can reply to after the given task, wrapping to the top, or null when
+ * there is none.
+ */
+export function nextNeeds(needs: NowItem[], taskId: string): NowItem | null {
+  const at = needs.findIndex((i) => i.task.id === taskId);
+  const order = [...needs.slice(at + 1), ...needs.slice(0, Math.max(0, at))];
+  return order.find((i) => i.task.id !== taskId && canReply(i)) ?? null;
+}
+
+/**
  * Counts active (non-rest, not dismissed) items per repository, for the project filter chips.
  */
-export function countByRepo(tasks: NowTask[], dismissed: Dismissed = {}): Map<string, { active: number; needs: number }> {
+export function countByRepo(
+  tasks: NowTask[],
+  dismissed: Dismissed = {},
+): Map<string, { active: number; needs: number }> {
   const counts = new Map<string, { active: number; needs: number }>();
   for (const task of tasks) {
     const item = classifyTask(task);
