@@ -50,6 +50,16 @@ P = {
       ring="#539BF5", run="#539BF5", info="#B083F0", warn="#C69026", ok="#57AB5A", bad="#EE6E66", pend="#768390",
       remote="#39C5CF", sfg="#1C2128"),
   },
+  "t3": {
+    "light": dict(bg="#FCFCFC", side="#FAFAFA", card="#FFFFFF", pop="#FFFFFF", muted="#F4F4F5", acc="#F4F4F5",
+      sec="#FAFAFA", border="#E4E4E7", input="#D4D4D8", fg="#18181B", mfg="#71717A", pri="#1B4ED8", pfg="#FFFFFF",
+      ring="#1B4ED8", run="#2563EB", info="#7C3AED", warn="#B45309", ok="#047857", bad="#DC2626", pend="#71717A",
+      remote="#0F766E", sfg="#FFFFFF"),
+    "dark": dict(bg="#000000", side="#111111", card="#111111", pop="#161616", muted="#1A1A1A", acc="#1C1C1C",
+      sec="#171717", border="#242424", input="#2C2C2C", fg="#F5F5F5", mfg="#A3A3A3", pri="#346BF1", pfg="#FFFFFF",
+      ring="#346BF1", run="#60A5FA", info="#A78BFA", warn="#FBBF24", ok="#34D399", bad="#F87171", pend="#8A8A8A",
+      remote="#2DD4BF", sfg="#000000"),
+  },
 }
 
 def lum(h):

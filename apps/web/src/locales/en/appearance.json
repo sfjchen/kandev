@@ -27,6 +27,7 @@
     "claude-code": "Claude Code",
     "paper": "Paper",
     "slate": "Slate",
+    "t3": "T3",
     "original": "Kandev"
   },
   "blurbs": {
@@ -34,6 +35,7 @@
     "claude-code": "The Claude Code desktop grays, with its near-black dark mode lifted to cut glare.",
     "paper": "Flexoki ink on paper. The warmest and lowest-contrast palette, calmest for long reading.",
     "slate": "Cool blue-gray like GitHub dimmed. Crisp, with a blue accent.",
+    "t3": "T3 Code's neutral zinc grays with a cobalt accent, and true black in dark mode.",
     "original": "Kandev's own white and indigo."
   },
   "shortcuts": {

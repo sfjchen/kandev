@@ -6,7 +6,7 @@
 import { useSyncExternalStore } from "react";
 import { STORAGE_KEYS } from "@/lib/settings/constants";
 
-export type PaletteId = "claude" | "claude-code" | "paper" | "slate" | "original";
+export type PaletteId = "claude" | "claude-code" | "paper" | "slate" | "t3" | "original";
 export type TextSize = "compact" | "default" | "large";
 
 /** Palettes in ranked order; names and blurbs are in the "appearance" locale namespace. */
@@ -15,6 +15,7 @@ export const PALETTES: { id: PaletteId; recommended?: boolean }[] = [
   { id: "claude-code" },
   { id: "paper" },
   { id: "slate" },
+  { id: "t3" },
   { id: "original" },
 ];
 
