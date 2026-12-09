@@ -11,7 +11,7 @@
   "bandReview": "To review",
   "bandRunning": "Running",
   "restLink": "{{count}} in backlog or done →",
-  "keysHint": "j/k move · ↵ open · r reply · e done · b board",
+  "keysHint": "j/k move · ↵ open · r reply · e done · x dismiss · b board",
   "replyPlaceholder": "Reply to the agent…  Enter to send, Esc to close",
   "replyLabel": "Reply to the agent",
   "sendReply": "Send reply",
@@ -24,5 +24,8 @@
     "expired": "login idle",
     "limited": "rate-limited",
     "error": "unreachable"
-  }
+  },
+  "bandJobs": "Jobs stuck",
+  "dismissHint": "Dismiss until it changes (x)",
+  "showDismissed": "Show {{count}} dismissed"
 }

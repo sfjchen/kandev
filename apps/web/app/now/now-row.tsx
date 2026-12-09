@@ -16,6 +16,7 @@ import {
   IconMessageQuestion,
   IconSend,
   IconShieldCheck,
+  IconX,
 } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { Textarea } from "@kandev/ui/textarea";
@@ -100,6 +101,7 @@ type RowProps = {
   replyOpen: boolean;
   now: number;
   onDone: () => void;
+  onDismiss: () => void;
   onToggleReply: (open: boolean) => void;
   onReply: (text: string) => Promise<void>;
   onFocus: () => void;
@@ -172,9 +174,10 @@ function ReplyBox({
 function RowActions({
   item,
   onDone,
+  onDismiss,
   onToggleReply,
   replyOpen,
-}: Pick<RowProps, "item" | "onDone" | "onToggleReply" | "replyOpen">) {
+}: Pick<RowProps, "item" | "onDone" | "onDismiss" | "onToggleReply" | "replyOpen">) {
   const { t } = useTranslation("now");
   const canReply = item.reason !== "approval" && Boolean(item.task.primary_session_id);
   return (
@@ -209,6 +212,18 @@ function RowActions({
           <IconCheck />
         </Button>
       )}
+      <Button
+        variant="ghost"
+        size="icon-lg"
+        aria-label={t("dismissHint")}
+        title={t("dismissHint")}
+        onClick={(e) => {
+          e.stopPropagation();
+          onDismiss();
+        }}
+      >
+        <IconX />
+      </Button>
     </div>
   );
 }
