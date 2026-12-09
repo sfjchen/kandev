@@ -9,12 +9,14 @@ import { Button } from "@kandev/ui/button";
 import { PageShell } from "@/components/page-shell";
 import { useToast } from "@/components/toast-provider";
 import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
+import { useQuota } from "@/hooks/domains/now/use-quota";
 import { useRouter } from "@/lib/routing/client-router";
 import { linkToTask, linkToTaskOverview } from "@/lib/links";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import { buildNowFeed, countByRepo, type NowItem } from "@/lib/now/now-feed";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
+import { QuotaStrip } from "./quota-strip";
 
 const FILTER_KEY = "kandev.now.repoFilter";
 
@@ -234,6 +236,7 @@ export function NowPageClient() {
   const { t } = useTranslation("now");
   const feed = useNowFeed();
   const now = useNow();
+  const quota = useQuota();
   const [repoFilter, setRepoFilter] = useState<string | null>(() => getLocalStorage<string | null>(FILTER_KEY, null));
   const chips = useChips(feed.tasks, feed.repos);
   const view = useMemo(() => buildNowFeed(feed.tasks, repoFilter), [feed.tasks, repoFilter]);
@@ -278,6 +281,7 @@ export function NowPageClient() {
       }
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-2 pb-24 pt-3 sm:px-6 sm:pt-6">
+        <QuotaStrip accounts={quota} now={now} />
         <FilterChips chips={chips} value={repoFilter} onChange={pickFilter} />
         {feed.status === "loading" ? (
           <div className="px-3 text-sm text-muted-foreground">{t("loading")}</div>
