@@ -53,7 +53,26 @@ export type NowFeed = {
   review: NowItem[];
   running: NowItem[];
   restCount: number;
+  dismissedCount: number;
 };
+
+/** Dismissed rows: task id to the row's state key (see dismissKey) when it was dismissed. */
+export type Dismissed = Record<string, string>;
+
+/**
+ * Returns what a dismissal remembers about a row: its band, reason and state start. A change in any of them,
+ * such as a running task asking for permission, brings the row back.
+ */
+export function dismissKey(item: Pick<NowItem, "bucket" | "reason" | "since">): string {
+  return `${item.bucket}:${item.reason ?? ""}:${item.since}`;
+}
+
+/**
+ * Reports whether a classified row is dismissed.
+ */
+function isDismissed(item: NowItem, dismissed: Dismissed): boolean {
+  return item.bucket !== "rest" && dismissed[item.task.id] === dismissKey(item);
+}
 
 const LIVE_STATES: ReadonlySet<string> = new Set(["RUNNING", "STARTING"]);
 const RESTING_TASK_STATES: ReadonlySet<string> = new Set(["COMPLETED", "CANCELLED", "TODO", "CREATED"]);
@@ -179,13 +198,18 @@ function ms(iso: string): number {
 
 /**
  * Groups tasks into the Now feed. Needs-you sorts oldest wait first, review newest first,
- * running longest first, and an optional repo filter narrows every band.
+ * running longest first, and an optional repo filter narrows every band. A dismissed row stays out
+ * until its state changes (see dismissKey).
  */
-export function buildNowFeed(tasks: NowTask[], repoFilter: string | null = null): NowFeed {
-  const feed: NowFeed = { needs: [], review: [], running: [], restCount: 0 };
+export function buildNowFeed(tasks: NowTask[], repoFilter: string | null = null, dismissed: Dismissed = {}): NowFeed {
+  const feed: NowFeed = { needs: [], review: [], running: [], restCount: 0, dismissedCount: 0 };
   for (const task of tasks) {
     const item = classifyTask(task);
     if (repoFilter && item.repoId !== repoFilter) continue;
+    if (isDismissed(item, dismissed)) {
+      feed.dismissedCount++;
+      continue;
+    }
     if (item.bucket === "rest") feed.restCount++;
     else feed[item.bucket].push(item);
   }
@@ -196,13 +220,13 @@ export function buildNowFeed(tasks: NowTask[], repoFilter: string | null = null)
 }
 
 /**
- * Counts active (non-rest) items per repository, for the project filter chips.
+ * Counts active (non-rest, not dismissed) items per repository, for the project filter chips.
  */
-export function countByRepo(tasks: NowTask[]): Map<string, { active: number; needs: number }> {
+export function countByRepo(tasks: NowTask[], dismissed: Dismissed = {}): Map<string, { active: number; needs: number }> {
   const counts = new Map<string, { active: number; needs: number }>();
   for (const task of tasks) {
     const item = classifyTask(task);
-    if (item.bucket === "rest" || !item.repoId) continue;
+    if (item.bucket === "rest" || !item.repoId || isDismissed(item, dismissed)) continue;
     const c = counts.get(item.repoId) ?? { active: 0, needs: 0 };
     c.active++;
     if (item.bucket === "needs") c.needs++;
