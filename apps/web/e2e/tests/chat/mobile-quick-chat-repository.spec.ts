@@ -105,7 +105,7 @@ test.describe("Quick Chat repository context on mobile", () => {
 
     await testPage.reload();
     await testPage.waitForLoadState("networkidle");
-    await testPage.keyboard.press(`${modifier}+Shift+q`);
+    await testPage.keyboard.press(`${modifier}+;`);
 
     const restoredDialog = testPage.getByRole("dialog", { name: "Quick Chat" });
     const restoredTabs = restoredDialog.getByTestId("quick-chat-tab");

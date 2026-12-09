@@ -43,7 +43,7 @@ vi.mock("@/lib/routing/client-router", () => ({
 
 import { useAppShortcuts } from "./use-app-shortcuts";
 
-/** Bind TOGGLE_SIDEBAR to Cmd/Ctrl+B (it is unbound by default). */
+/** Binds TOGGLE_SIDEBAR to Cmd/Ctrl+B explicitly (the default too). */
 const CTRL_B_OVERRIDE: StoredShortcutOverrides = {
   TOGGLE_SIDEBAR: { key: "b", modifiers: { ctrlOrCmd: true } },
 };
@@ -121,10 +121,10 @@ describe("useAppShortcuts", () => {
   // listeners from earlier tests don't fire on later dispatches.
   afterEach(() => cleanup());
 
-  it("does nothing by default — TOGGLE_SIDEBAR is unbound", () => {
+  it("toggles the sidebar on Cmd/Ctrl+B by default, like the Claude desktop app", () => {
     renderHook(() => useAppShortcuts());
     pressCtrlB();
-    expect(mockToggleAppSidebar).not.toHaveBeenCalled();
+    expect(mockToggleAppSidebar).toHaveBeenCalledTimes(1);
   });
 
   it("toggles the sidebar when the shortcut is bound to Cmd/Ctrl+B", () => {

@@ -1,6 +1,7 @@
 /**
- * Keyboard shortcut sheet: pressing "?" anywhere outside a text field opens a dialog listing every bound app
- * shortcut with the keys this user has set, plus a link to the settings page that changes them.
+ * Keyboard shortcut sheet: "?" outside a text field, or Cmd+/ anywhere but a code editor (as in the Claude desktop app), opens a
+ * dialog listing every bound app shortcut with the keys this user has set, plus a link to the settings page that
+ * changes them.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,13 +10,14 @@ import { Kbd } from "@kandev/ui/kbd";
 import Link from "@/components/routing/app-link";
 import { useAppStore } from "@/components/state-provider";
 import { SHORTCUTS } from "@/lib/keyboard/constants";
+import { PERSONAL_SHORTCUTS as PERSONAL } from "@/hooks/use-personal-shortcuts";
 import { coreShortcutEntries, resolveShortcutEntry } from "@/lib/keyboard/plugin-shortcuts";
 import { isUnboundShortcut } from "@/lib/keyboard/shortcut-overrides";
 import { formatShortcut, isEditableKeydownTarget } from "@/lib/keyboard/utils";
 import { KEYBOARD_SHORTCUTS_SETTINGS_HREF } from "@/lib/settings-discovery/catalog/preferences";
 
 /**
- * Listens for "?" and renders the sheet. Mounted once in the app shell.
+ * Listens for "?" and Cmd+/ and renders the sheet. Mounted once in the app shell.
  */
 export function ShortcutSheet() {
   const { t } = useTranslation();
@@ -23,7 +25,13 @@ export function ShortcutSheet() {
   const overrides = useAppStore((s) => s.userSettings.keyboardShortcuts);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "?" || e.metaKey || e.ctrlKey || e.altKey || isEditableKeydownTarget(e)) return;
+      if (e.defaultPrevented) return;
+      const mod = e.metaKey || e.ctrlKey;
+      const inCode = e.target instanceof Element && e.target.closest(".monaco-editor, .cm-editor");
+      const slash = e.code === "Slash" || e.key === "/";
+      const cmdSlash = mod && slash && !e.shiftKey && !e.altKey && !inCode;
+      const plain = e.key === "?" && !mod && !e.altKey && !isEditableKeydownTarget(e);
+      if (!cmdSlash && !plain) return;
       e.preventDefault();
       setOpen((v) => !v);
     };
@@ -36,7 +44,14 @@ export function ShortcutSheet() {
       .filter((r) => !isUnboundShortcut(r.sc))
       .map((r) => ({ id: r.id, label: r.label, keys: formatShortcut(r.sc) })),
     { id: "SUBMIT", label: t("appearance:shortcuts.send"), keys: formatShortcut(SHORTCUTS.SUBMIT) },
-    { id: "SHEET", label: t("appearance:shortcuts.sheet"), keys: "?" },
+    { id: "NOW", label: t("appearance:shortcuts.now"), keys: formatShortcut(PERSONAL.now) },
+    { id: "NEXT", label: t("appearance:shortcuts.next"), keys: formatShortcut(PERSONAL.next) },
+    { id: "PREV", label: t("appearance:shortcuts.prev"), keys: formatShortcut(PERSONAL.prev) },
+    {
+      id: "SHEET",
+      label: t("appearance:shortcuts.sheet"),
+      keys: `? / ${formatShortcut(PERSONAL.sheet)}`,
+    },
   ];
   return (
     <Dialog open={open} onOpenChange={setOpen}>

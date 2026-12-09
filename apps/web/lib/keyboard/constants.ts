@@ -63,6 +63,7 @@ export const KEYS = {
   NINE: "9",
   // Symbols
   SLASH: "/",
+  SEMICOLON: ";",
 } as const;
 
 // Platform types
@@ -146,9 +147,10 @@ export const SHORTCUTS = {
     key: KEYS.TAB,
     modifiers: { shift: true },
   },
+  // Cmd+; matches the Claude desktop app's side chat.
   QUICK_CHAT: {
-    key: KEYS.Q,
-    modifiers: { ctrlOrCmd: true, shift: true },
+    key: KEYS.SEMICOLON,
+    modifiers: { ctrlOrCmd: true },
   },
   TASK_SWITCHER: {
     key: KEYS.SPACE,

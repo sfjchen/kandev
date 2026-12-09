@@ -51,7 +51,10 @@
     "title": "Keyboard shortcuts",
     "send": "Send message",
     "sheet": "Show this list",
-    "edit": "Change shortcuts in Settings"
+    "edit": "Change shortcuts in Settings",
+    "now": "Open the Now screen",
+    "next": "Next task that needs you",
+    "prev": "Previous task that needs you"
   },
   "showSteps": "Show agent steps",
   "hideSteps": "Replies only"

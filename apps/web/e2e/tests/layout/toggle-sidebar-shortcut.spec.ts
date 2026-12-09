@@ -9,13 +9,12 @@ import { SessionPage } from "../../pages/session-page";
 
 // The TOGGLE_SIDEBAR shortcut lives on a global app-root listener (useAppShortcuts),
 // so Cmd/Ctrl+B must collapse/expand the unified AppSidebar on every route — not
-// just inside the dockview session editor. It is UNBOUND by default on this
-// branch, so each test binds it to Cmd/Ctrl+B first (mirroring how a user would
-// set it in Settings).
+// just inside the dockview session editor. Cmd/Ctrl+B is the default; each test
+// still saves it explicitly so a stored override cannot change the key.
 
 const MODIFIER = process.platform === "darwin" ? "Meta" : "Control";
 
-/** Bind TOGGLE_SIDEBAR to Cmd/Ctrl+B (unbound by default) for the active user. */
+/** Binds TOGGLE_SIDEBAR to Cmd/Ctrl+B (the default) for the active user. */
 async function bindToggleSidebar(apiClient: ApiClient, seedData: SeedData): Promise<void> {
   await apiClient.saveUserSettings({
     workspace_id: seedData.workspaceId,

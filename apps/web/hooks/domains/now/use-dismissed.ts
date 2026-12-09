@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import {
   dismissKey,
+  dismissedStorageKey,
   pruneDismissed,
   type Dismissed,
   type NowItem,
@@ -17,7 +18,7 @@ import {
  * Returns the dismissed map for the workspace, a dismiss action and a restore-all action.
  */
 export function useDismissed(workspaceId: string | null, tasks: NowTask[]) {
-  const key = `kandev.now.dismissed.${workspaceId ?? "none"}`;
+  const key = dismissedStorageKey(workspaceId);
   const [dismissed, setDismissed] = useState<Dismissed>({});
   useEffect(() => {
     const load = () => setDismissed(getLocalStorage<Dismissed>(key, {}));

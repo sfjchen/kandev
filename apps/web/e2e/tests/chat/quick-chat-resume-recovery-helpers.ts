@@ -20,7 +20,7 @@ async function openExistingQuickChat(page: Page, mobile: boolean) {
     await page.getByTestId("app-nav-trigger").tap();
     await page.getByTestId("mobile-quick-chat-button").tap();
   } else {
-    await page.keyboard.press(`${process.platform === "darwin" ? "Meta" : "Control"}+Shift+q`);
+    await page.keyboard.press(`${process.platform === "darwin" ? "Meta" : "Control"}+;`);
   }
   const dialog = page.getByRole("dialog", { name: "Quick Chat" });
   await expect(dialog).toBeVisible();
