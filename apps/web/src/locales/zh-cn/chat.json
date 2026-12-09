@@ -62,6 +62,7 @@
   "failedToMoveQueuedToNewTask": "无法开始新任务",
   "moveQueuedToNewTask": "作为新任务开始",
   "openNewTask": "打开",
+  "queuedAlreadySent": "已发送到此聊天，因此未开始新任务。",
   "queuedMovedToNewTask": "已作为新任务开始",
   "restoreClarificationPanel": "还原",
   "expandMessage": "展开消息",

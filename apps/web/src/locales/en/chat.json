@@ -62,6 +62,7 @@
   "failedToMoveQueuedToNewTask": "Could not start a new task",
   "moveQueuedToNewTask": "Start as new task",
   "openNewTask": "Open",
+  "queuedAlreadySent": "Already sent to this chat, so no new task was started.",
   "queuedMovedToNewTask": "Started as a new task",
   "restoreClarificationPanel": "Restore",
   "expandMessage": "Expand message",
