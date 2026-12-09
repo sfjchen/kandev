@@ -6,9 +6,15 @@
  * the current turn.
  */
 
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { useAppStore } from "@/components/state-provider";
 import { createTask } from "@/lib/api/domains/kanban-api";
+import {
+  QueueEntryNotFoundError,
+  queueMessage,
+  removeQueuedEntry,
+  type QueueSessionIdentity,
+} from "@/lib/api/domains/queue-api";
 import { linkToTask } from "@/lib/links";
 import { useRouter } from "@/lib/routing/client-router";
 import { t } from "@/lib/i18n";
@@ -20,19 +26,21 @@ import type { TaskSession } from "@/lib/types/http";
 
 type SourceTask = Pick<
   KanbanState["tasks"][number],
-  "id" | "workspaceId" | "workflowId" | "repositories" | "primaryExecutorProfileId"
+  "workspaceId" | "workflowId" | "repositories" | "primaryExecutorProfileId"
 >;
+type SourceSession = Pick<TaskSession, "agent_profile_id" | "executor_profile_id"> | null;
+type QueuedTaskPayload = NonNullable<ReturnType<typeof buildQueuedTaskPayload>>;
 
 /**
  * Builds the create-task payload that turns a queued prompt into its own
- * top-level task on the source task's workflow, repositories, agent profile and
- * executor profile. Returns null when the source task lacks a workspace or
- * workflow, or the prompt is empty.
+ * top-level task on the source task's workflow and repositories, with the
+ * source session's agent and executor profiles. Returns null when the source
+ * task lacks a workspace or workflow, or the prompt has no visible text.
  */
 export function buildQueuedTaskPayload(
   entry: Pick<QueuedMessage, "content" | "plan_mode" | "attachments">,
   task: SourceTask,
-  session: Pick<TaskSession, "agent_profile_id"> | null,
+  session: SourceSession,
   fallbackWorkspaceId: string | null,
 ) {
   const description = stripSystemTags(entry.content).trim();
@@ -51,18 +59,45 @@ export function buildQueuedTaskPayload(
     plan_mode: entry.plan_mode || undefined,
     // The logical profile, so dynamic auto-switch profiles keep switching.
     agent_profile_id: session?.agent_profile_id || undefined,
-    executor_profile_id: task.primaryExecutorProfileId || undefined,
+    executor_profile_id: session?.executor_profile_id || task.primaryExecutorProfileId || undefined,
     attachments: entry.attachments?.map(({ comment_id: _c, ...a }) => a),
   };
 }
 
 /**
- * Returns a handler that starts a queued user prompt as a new task with the
- * same repo, workflow and profiles, then removes it from this session's queue.
- * The user stays in the current chat; a toast links to the new task.
- * Returns undefined for entries the user did not author.
+ * Moves one queued entry into a new task. It claims the entry first by
+ * removing it from the queue, so an entry the session already sent or merged
+ * fails with QueueEntryNotFoundError and never runs twice. When task creation
+ * fails after the claim, it puts the prompt back at the end of the queue and
+ * rethrows.
  */
-export function useQueuedToNewTask(entry: QueuedMessage, removeEntry: () => void | Promise<void>) {
+export async function moveQueuedEntryToTask(
+  entry: QueuedMessage,
+  identity: QueueSessionIdentity,
+  payload: QueuedTaskPayload,
+) {
+  await removeQueuedEntry({ ...identity, entry_id: entry.id });
+  try {
+    return await createTask(payload);
+  } catch (error) {
+    await queueMessage({
+      ...identity,
+      content: entry.content,
+      model: entry.model,
+      plan_mode: entry.plan_mode,
+      attachments: entry.attachments,
+    });
+    throw error;
+  }
+}
+
+/**
+ * Returns a handler that starts a queued user prompt as a new task with the
+ * same repo, workflow and profiles, and takes it out of this session's queue.
+ * The user stays in the current chat; a toast links to the new task.
+ * Returns undefined for entries the user did not author or that have no text.
+ */
+export function useQueuedToNewTask(entry: QueuedMessage, resyncQueue: () => void | Promise<void>) {
   const task = useAppStore(
     (s) => s.taskOverview.byId[entry.task_id] ?? s.kanban.tasks.find((x) => x.id === entry.task_id),
   );
@@ -70,15 +105,22 @@ export function useQueuedToNewTask(entry: QueuedMessage, removeEntry: () => void
   const activeWorkspaceId = useAppStore((s) => s.workspaces.activeId);
   const router = useRouter();
   const busy = useRef(false);
+  const payload = useMemo(
+    () => (task ? buildQueuedTaskPayload(entry, task, session, activeWorkspaceId) : null),
+    [activeWorkspaceId, entry, session, task],
+  );
+  const incarnationId = session?.queue_incarnation_id;
 
   const handler = useCallback(async () => {
-    if (busy.current || !task) return;
-    const payload = buildQueuedTaskPayload(entry, task, session, activeWorkspaceId);
-    if (!payload) return;
+    if (busy.current || !payload || !incarnationId) return;
     busy.current = true;
+    const identity = {
+      task_id: entry.task_id,
+      session_id: entry.session_id,
+      session_incarnation_id: incarnationId,
+    };
     try {
-      const created = await createTask(payload);
-      await removeEntry();
+      const created = await moveQueuedEntryToTask(entry, identity, payload);
       const sid = created.session_id ?? created.primary_session_id ?? undefined;
       toast.success(t("chat:queuedMovedToNewTask"), {
         action: {
@@ -91,13 +133,15 @@ export function useQueuedToNewTask(entry: QueuedMessage, removeEntry: () => void
         },
       });
     } catch (error) {
-      toast.error(t("chat:failedToMoveQueuedToNewTask"), {
-        description: error instanceof Error ? error.message : t("common:unknownError"),
+      const sent = error instanceof QueueEntryNotFoundError;
+      toast.error(t(sent ? "chat:queuedAlreadySent" : "chat:failedToMoveQueuedToNewTask"), {
+        description: sent || !(error instanceof Error) ? undefined : error.message,
       });
     } finally {
       busy.current = false;
+      await resyncQueue();
     }
-  }, [activeWorkspaceId, entry, removeEntry, router, session, task]);
+  }, [entry, incarnationId, payload, resyncQueue, router]);
 
-  return entry.queued_by === "user" && task ? handler : undefined;
+  return entry.queued_by === "user" && payload && incarnationId ? handler : undefined;
 }

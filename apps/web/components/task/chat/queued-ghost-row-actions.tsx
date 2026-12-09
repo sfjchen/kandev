@@ -138,6 +138,7 @@ export function QueuedGhostRowActions({
   sendNowDisabled,
 }: QueuedGhostRowActionsProps) {
   const { t } = useTranslation();
+  // onRemove tolerates an entry that is already gone, so it doubles as the queue resync.
   const onNewTask = useQueuedToNewTask(entry, onRemove);
   const { disclosureRef, removeRef, onDisclosureFocus, onDisclosureBlur } =
     useDisclosureFocusRecovery(canExpand, disclosureButtonRef);
