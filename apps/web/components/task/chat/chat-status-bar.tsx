@@ -221,10 +221,11 @@ function ChatStatusBarRightControls({
   onScrollToStart,
 }: ChatStatusBarRightControlsProps) {
   const subscriptionUsage = useSessionSubscriptionUsage(sessionId);
+  // On phones an open question takes this row, so more of its choices fit. Collapsing the question brings it back.
   return (
     <div
       data-testid="chat-status-bar-right-controls"
-      className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden"
+      className="max-md:[[data-question-open]~*_&]:hidden ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden"
     >
       {showThreadsLink && <OpenInThreadsButton taskId={taskId} sessionId={sessionId} />}
       {showAutoScrollControl && sessionId && <AutoScrollToggleButton sessionId={sessionId} />}

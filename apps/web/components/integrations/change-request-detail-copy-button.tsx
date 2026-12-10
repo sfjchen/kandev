@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { IconSwap } from "@kandev/ui/icon-swap";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kandev/ui/button";
@@ -57,11 +58,11 @@ export function ChangeRequestDetailCopyButton({
           aria-label={label}
           data-testid={testId}
         >
-          {copied ? (
-            <IconCheck className="h-3.5 w-3.5 text-green-500" />
-          ) : (
-            <IconCopy className="h-3.5 w-3.5" />
-          )}
+          <IconSwap
+            on={copied}
+            from={<IconCopy className="h-3.5 w-3.5" />}
+            to={<IconCheck className="h-3.5 w-3.5 text-green-500" />}
+          />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>

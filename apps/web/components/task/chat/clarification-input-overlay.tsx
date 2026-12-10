@@ -33,6 +33,7 @@ import type { MessageAdmissionOutcome } from "@/hooks/use-message-handler";
 import { useClarificationEscapeGuard } from "@/hooks/use-clarification-escape-guard";
 import {
   CLARIFICATION_CUSTOM_TEXT_MAX_RUNES,
+  ClarificationAnswerBar,
   ClarificationCarouselNav,
   ClarificationCustomInput,
   ClarificationOptions,
@@ -63,8 +64,10 @@ import {
   useClarificationDraft,
 } from "./clarification-draft-context";
 import { sameAttachmentIDs } from "./use-clarification-answer-attachments";
+import { ClarificationContext } from "./clarification-context";
 import { ClarificationMarkdown } from "./clarification-markdown";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 
 type ClarificationInputOverlayProps = {
   messages: readonly Message[] | null | undefined;
@@ -166,6 +169,8 @@ type CardProps = {
   previewsEnabled: boolean;
   /** The review stage shows this question's images, so the card omits thumbnails. */
   stageOwnsImages?: boolean;
+  /** The panel header shows this question's title, so the card omits it. */
+  headerOwnsTitle?: boolean;
   onInspectionChange: (open: boolean) => void;
   meta: SingleQuestionMeta;
   index: number;
@@ -230,27 +235,26 @@ function ClarificationCard(props: CardProps) {
     onRequestFinalSubmit,
   } = props;
   const { question, metadata } = meta;
+  const title = props.headerOwnsTitle ? undefined : question.title;
   return (
     <QuestionImageGallery question={question}>
       <div
         data-testid="clarification-question-card"
         data-question-id={meta.questionId}
         data-question-index={String(index)}
-        className="px-4 pt-1 pb-4"
+        className={cn("px-4 pt-1", question.allow_custom_text === false && "pb-4")}
       >
-        {(total > 1 || metadata.question.title) && (
+        {(total > 1 || title) && (
           <div className="flex items-center gap-2 mb-2 text-xs text-muted-foreground">
             {total > 1 && (
               <span data-testid="clarification-progress-chip">
                 {t("task:questionOfTotal", { index: index + 1, total })}
               </span>
             )}
-            {metadata.question.title && (
+            {title && (
               <span data-testid="clarification-question-title" className="text-muted-foreground/70">
                 {total > 1 ? "· " : ""}
-                <ClarificationMarkdown variant="inline">
-                  {metadata.question.title}
-                </ClarificationMarkdown>
+                <ClarificationMarkdown variant="inline">{title}</ClarificationMarkdown>
               </span>
             )}
           </div>
@@ -294,16 +298,18 @@ function ClarificationCard(props: CardProps) {
           </div>
         )}
         {question.allow_custom_text !== false && (
-          <ClarificationCustomInput
-            draft={customDraft}
-            isSubmitting={isSubmitting}
-            committedText={customCommittedText}
-            active={customActive}
-            onChange={onCustomDraftChange}
-            onSubmit={onSubmitCustom}
-            onRequestFinalSubmit={onRequestFinalSubmit}
-            {...clarificationAttachmentInputProps(props)}
-          />
+          <ClarificationAnswerBar>
+            <ClarificationCustomInput
+              draft={customDraft}
+              isSubmitting={isSubmitting}
+              committedText={customCommittedText}
+              active={customActive}
+              onChange={onCustomDraftChange}
+              onSubmit={onSubmitCustom}
+              onRequestFinalSubmit={onRequestFinalSubmit}
+              {...clarificationAttachmentInputProps(props)}
+            />
+          </ClarificationAnswerBar>
         )}
       </div>
     </QuestionImageGallery>
@@ -483,6 +489,7 @@ function CarouselKeyboardShortcuts(args: CarouselShortcutArgs) {
 type CarouselBodyProps = {
   previewsEnabled: boolean;
   stageOwnsImages?: boolean;
+  headerOwnsTitle?: boolean;
   onInspectionChange: (open: boolean) => void;
   sortedMessages: Message[];
   meta: SingleQuestionMeta | null;
@@ -634,6 +641,7 @@ function useSelectAndShowImage(meta: SingleQuestionMeta | null, stageOwnsImages?
 function ClarificationCarouselBody({
   previewsEnabled,
   stageOwnsImages,
+  headerOwnsTitle,
   onInspectionChange,
   sortedMessages,
   meta,
@@ -687,6 +695,7 @@ function ClarificationCarouselBody({
       <ClarificationCard
         previewsEnabled={previewsEnabled}
         stageOwnsImages={stageOwnsImages}
+        headerOwnsTitle={headerOwnsTitle}
         onInspectionChange={onInspectionChange}
         meta={meta}
         index={activeIndex}
@@ -1035,6 +1044,10 @@ export function ClarificationInputOverlay({
     );
   }
 
+  // A lone question leaves the header empty, so its title moves up there. Late answers need that width for buttons,
+  // and the image review view has its own header.
+  const headerOwnsTitle = total === 1 && !lateInteraction && !review.open;
+
   const form = (
     <>
       {group.submitState === "error" && (
@@ -1055,14 +1068,11 @@ export function ClarificationInputOverlay({
             }}
           />
         )}
-      {sharedContext && (
-        <div data-testid="clarification-context" className="mx-4 mt-3 mb-2 text-[13px]">
-          <ClarificationMarkdown variant="context">{sharedContext}</ClarificationMarkdown>
-        </div>
-      )}
+      {sharedContext && <ClarificationContext>{sharedContext}</ClarificationContext>}
       <ClarificationCarouselBody
         previewsEnabled={previewsEnabled}
         stageOwnsImages={review.open}
+        headerOwnsTitle={headerOwnsTitle}
         onInspectionChange={setInspectingImage}
         sortedMessages={sortedMessages}
         meta={meta}
@@ -1094,6 +1104,7 @@ export function ClarificationInputOverlay({
     <div className="relative" data-testid="clarification-overlay">
       <ClarificationOverlayTopBar
         total={total}
+        title={headerOwnsTitle ? meta?.question.title : undefined}
         activeIndex={activeIndex}
         isAnswered={(index) => isQuestionAnsweredAt(sortedMessages, group.answers, index)}
         onJump={setActiveIndex}

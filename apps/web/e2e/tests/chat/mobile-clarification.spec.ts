@@ -501,7 +501,7 @@ test.describe("Mobile clarification multiline answer", () => {
     );
     await expect(context).not.toContainText(String.raw`\n`);
     await expect(context).toHaveCSS("font-size", "13px");
-    await expect(context).toHaveCSS("margin-top", "12px");
+    await expect(context).toHaveCSS("margin-top", "4px");
     await expect(context).toHaveCSS("padding", "0px");
     await expect(context).toHaveCSS("border-width", "0px");
     await expect(context).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -550,7 +550,9 @@ test.describe("Mobile clarification multiline answer", () => {
     const option = session.clarificationOption("Postgres");
     const context = session.clarificationContext();
 
-    await expect(card.getByTestId("clarification-question-title").locator("code")).toHaveText("DB");
+    await expect(overlay.getByTestId("clarification-question-title").locator("code")).toHaveText(
+      "DB",
+    );
     await expect(card.locator("ol > li")).toHaveCount(2);
     await expect(
       option.getByTestId("clarification-option-description").locator("strong"),

@@ -21,6 +21,7 @@ import { readClipboardAttachments } from "./clipboard-attachments";
 // Grow the custom-answer box up to ~6 lines, then scroll internally so the
 // clarification overlay stays compact.
 const MAX_CUSTOM_INPUT_HEIGHT = 160;
+const MAX_TOUCH_CUSTOM_INPUT_HEIGHT = 112;
 
 // Matches the server's N8b cap on custom_text (answerTextRuneCap,
 // clarification/outcome_validation.go) so a human is stopped at the input
@@ -89,12 +90,12 @@ export function ClarificationStepper({
               data-active={active ? "true" : "false"}
               data-answered={answered ? "true" : "false"}
               className={cn(
-                "h-6 w-6 rounded-full text-[11px] font-semibold flex items-center justify-center transition-colors border cursor-pointer",
+                "relative h-6 w-6 rounded-full text-[11px] font-semibold flex items-center justify-center transition-colors border cursor-pointer [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5",
                 stepClassName(active, answered),
                 isSubmitting ? "opacity-60 cursor-not-allowed" : "",
               )}
             >
-              {answered && !active ? <IconCheck className="h-3 w-3" /> : i + 1}
+              {answered && !active ? <IconCheck className="h-3 w-3 animate-confirm" /> : i + 1}
             </button>
             {i < total - 1 && (
               <div
@@ -145,7 +146,7 @@ export function ClarificationOptions({
             data-testid="clarification-option"
             data-selected={isSelected ? "true" : "false"}
             className={cn(
-              "group flex items-start gap-3 w-full text-left text-sm rounded-lg px-3 py-2 transition-colors border",
+              "group flex items-start gap-3 w-full text-left text-sm rounded-lg px-3 py-2 transition-[color,background-color,border-color,scale] duration-150 border motion-safe:active:scale-[0.99] [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:gap-2",
               isSelected
                 ? "bg-blue-500/15 border-blue-500/50 text-foreground"
                 : "border-border hover:bg-muted/40 hover:border-border/80 text-foreground/90",
@@ -154,7 +155,7 @@ export function ClarificationOptions({
           >
             <kbd
               aria-hidden="true"
-              className="select-none font-mono text-[10px] px-1.5 py-0.5 rounded border border-border bg-muted text-muted-foreground leading-none mt-0.5"
+              className="select-none font-mono text-[10px] px-1.5 py-0.5 rounded border border-border bg-muted text-muted-foreground leading-none mt-0.5 [@media(pointer:coarse)]:border-transparent [@media(pointer:coarse)]:bg-transparent [@media(pointer:coarse)]:px-0 [@media(pointer:coarse)]:text-xs"
             >
               {idx + 1}
             </kbd>
@@ -179,7 +180,9 @@ export function ClarificationOptions({
               )}
             </span>
             {renderOptionBadge?.(option)}
-            {isSelected && <IconCheck className="h-3.5 w-3.5 text-blue-500 mt-1 flex-shrink-0" />}
+            {isSelected && (
+              <IconCheck className="h-3.5 w-3.5 text-blue-500 mt-1 flex-shrink-0 animate-confirm" />
+            )}
           </button>
         );
         const preview = renderOptionPreview?.(option);
@@ -191,6 +194,21 @@ export function ClarificationOptions({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Holds the typed answer and its Send button under the choices. Inside the question panel it sticks to the bottom edge,
+ * so Send stays in reach while the choices scroll behind a short fade.
+ */
+export function ClarificationAnswerBar({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-testid="clarification-answer-bar"
+      className="relative mt-2.5 pb-4 in-data-question-panel:sticky in-data-question-panel:-bottom-px in-data-question-panel:z-10 in-data-question-panel:bg-card in-data-question-panel:pb-2 in-data-question-panel:before:pointer-events-none in-data-question-panel:before:absolute in-data-question-panel:before:inset-x-0 in-data-question-panel:before:bottom-full in-data-question-panel:before:h-2.5 in-data-question-panel:before:bg-linear-to-t in-data-question-panel:before:from-card in-data-question-panel:before:to-card/0"
+    >
+      {children}
     </div>
   );
 }
@@ -429,6 +447,7 @@ export function ClarificationCustomInput({
   // let Enter insert a newline and rely on the always-visible Submit button to
   // send — otherwise the multiline feature would be desktop-only.
   const { isFinePointer } = useResponsiveBreakpoint();
+  const maxInputHeight = isFinePointer ? MAX_CUSTOM_INPUT_HEIGHT : MAX_TOUCH_CUSTOM_INPUT_HEIGHT;
   const runeCount = countRunes(draft);
   const overLimit = runeCount > CLARIFICATION_CUSTOM_TEXT_MAX_RUNES;
   // Surface the boundary once the user is close enough that it matters,
@@ -436,13 +455,13 @@ export function ClarificationCustomInput({
   const showCounter = runeCount > CLARIFICATION_CUSTOM_TEXT_MAX_RUNES - 200;
 
   // Auto-grow to fit content (WebKit lacks CSS field-sizing, so measure in JS)
-  // and clamp to MAX_CUSTOM_INPUT_HEIGHT, after which the box scrolls.
+  // and clamp to maxInputHeight, after which the box scrolls.
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, MAX_CUSTOM_INPUT_HEIGHT)}px`;
-  }, [draft]);
+    el.style.height = `${Math.min(el.scrollHeight, maxInputHeight)}px`;
+  }, [draft, maxInputHeight]);
 
   return (
     <div
@@ -457,7 +476,7 @@ export function ClarificationCustomInput({
         textareaRef.current?.focus({ preventScroll: true });
       }}
       className={cn(
-        "mt-2.5 flex min-h-11 flex-nowrap items-center gap-2 px-3 py-0 rounded-lg border transition-colors",
+        "flex min-h-11 flex-nowrap items-center gap-2 px-3 py-0 rounded-lg border transition-colors",
         active
           ? "bg-blue-500/15 border-blue-500/50 text-foreground"
           : "border-dashed border-border/70 bg-muted/30",
@@ -482,7 +501,7 @@ export function ClarificationCustomInput({
         // 2000-rune server cap or it could reject an astral-heavy answer the
         // server would accept.
         maxLength={CLARIFICATION_CUSTOM_TEXT_MAX_RUNES * 2}
-        style={{ maxHeight: MAX_CUSTOM_INPUT_HEIGHT, minHeight: 0 }}
+        style={{ maxHeight: maxInputHeight, minHeight: 0 }}
         className="block min-w-0 flex-1 min-h-0 field-sizing-fixed resize-none overflow-y-auto border-0 bg-transparent px-0 py-2 text-sm shadow-none focus-visible:ring-0 dark:bg-transparent placeholder:text-muted-foreground/60 placeholder:whitespace-nowrap placeholder:text-ellipsis"
         onKeyDown={buildCustomInputKeyDown({
           isFinePointer,
@@ -552,7 +571,7 @@ export function ClarificationCarouselNav({
             disabled={isFirst || isSubmitting}
             data-testid="clarification-prev"
             className={cn(
-              "inline-flex items-center gap-1 text-xs px-2 py-1 rounded border",
+              "inline-flex items-center gap-1 text-xs px-2 py-1 rounded border [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4",
               isFirst
                 ? "border-transparent text-muted-foreground/40 cursor-not-allowed"
                 : "border-border text-foreground/80 hover:bg-muted/50 cursor-pointer",
@@ -576,7 +595,7 @@ export function ClarificationCarouselNav({
             data-testid="clarification-next"
             data-emphasized={emphasizeNext && !isLast ? "true" : undefined}
             className={cn(
-              "inline-flex items-center gap-1 text-xs px-2 py-1 rounded border",
+              "inline-flex items-center gap-1 text-xs px-2 py-1 rounded border [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:px-4",
               isLast && "border-transparent text-muted-foreground/40 cursor-not-allowed",
               !isLast &&
                 emphasizeNext &&

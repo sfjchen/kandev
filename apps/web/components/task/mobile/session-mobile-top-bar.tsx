@@ -359,7 +359,7 @@ export const SessionMobileTopBar = memo(function SessionMobileTopBar(
   return (
     <header className="flex items-center justify-between h-14 px-2 py-1 bg-background">
       <div className="flex items-center gap-2 min-w-0 flex-1">
-        <Button variant="ghost" size="icon-sm" asChild>
+        <Button variant="ghost" size="icon-sm" className="touch-hit" asChild>
           <Link
             href={linkToTaskOverview({ workspaceId: props.workspaceId ?? undefined })}
             aria-label={t("task:taskOverview")}

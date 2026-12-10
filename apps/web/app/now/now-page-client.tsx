@@ -4,8 +4,9 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconCircleCheck, IconLayoutKanban } from "@tabler/icons-react";
+import { IconChevronDown, IconCircleCheck, IconLayoutKanban } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
+import { Skeleton } from "@kandev/ui/skeleton";
 import { PageShell } from "@/components/page-shell";
 import { useToast } from "@/components/toast-provider";
 import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
@@ -21,6 +22,8 @@ import { NowRow, projectHue } from "./now-row";
 import { QuotaStrip } from "./quota-strip";
 
 const FILTER_KEY = "kandev.now.repoFilter";
+/** How many finished tasks show before the rest fold behind 1 button. */
+const REVIEW_FOLD = 12;
 
 /**
  * Returns the current time, refreshed every 30 s so relative ages stay current.
@@ -115,7 +118,7 @@ function FilterChips({ chips, value, onChange }: { chips: Chip[]; value: string 
           onClick={() => onChange(c.id)}
           aria-pressed={value === c.id}
           className={cn(
-            "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-150",
+            "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-150 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3.5",
             value === c.id ? "border-foreground/20 bg-foreground/5 text-foreground" : "border-transparent text-muted-foreground hover:bg-muted/60",
           )}
         >
@@ -154,6 +157,23 @@ function AllClear({ running }: { running: number }) {
     <div className="flex items-center gap-2 rounded-md px-3 py-3 text-sm text-muted-foreground">
       <IconCircleCheck className="size-4 text-success" aria-hidden />
       <span>{running > 0 ? t("nothingNeedsYouRunning", { count: running }) : t("nothingNeedsYou")}</span>
+    </div>
+  );
+}
+
+/**
+ * Holds the list's place while the first load runs, so rows land where the eye already is.
+ */
+function LoadingRows() {
+  const { t } = useTranslation("now");
+  return (
+    <div role="status" aria-label={t("loading")} className="space-y-0.5">
+      {["w-2/5", "w-3/5", "w-1/2", "w-2/3", "w-2/5"].map((w, i) => (
+        <div key={i} className="space-y-2 px-3 py-3">
+          <Skeleton className={cn("h-4 motion-reduce:animate-none", w)} />
+          <Skeleton className="h-3 w-4/5 motion-reduce:animate-none" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -246,6 +266,41 @@ function Footer({ rest, dismissed, onBoard, onRestore }: { rest: number; dismiss
 }
 
 /**
+ * Limits the review band to its newest rows until the user unfolds it. Returns the rows to show and how many are folded.
+ */
+function useReviewFold(all: NowItem[]) {
+  const [open, setOpen] = useState(false);
+  // A fold that would hide a single row costs as much space as the row.
+  const folds = !open && all.length > REVIEW_FOLD + 1;
+  const review = useMemo(() => (folds ? all.slice(0, REVIEW_FOLD) : all), [folds, all]);
+  // The button goes away with the fold, so focus moves to the first row it uncovers.
+  const unfold = () => {
+    const first = all[review.length];
+    setOpen(true);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`li[data-task-id="${CSS.escape(first.task.id)}"] a`)?.focus());
+  };
+  return { review, folded: all.length - review.length, unfold };
+}
+
+/**
+ * Renders the button that shows a band's folded rows.
+ */
+function UnfoldRow({ count, onClick }: { count: number; onClick: () => void }) {
+  const { t } = useTranslation("now");
+  return (
+    <li>
+      <Button
+        variant="ghost"
+        className="w-full justify-start gap-3 px-3 text-muted-foreground"
+        onClick={onClick}
+      >
+        <IconChevronDown /> {t("showMoreReview", { count })}
+      </Button>
+    </li>
+  );
+}
+
+/**
  * Tracks the focused row by task id, so polls that reorder rows keep focus on the same task. When that task leaves
  * the list, focus stays at its last position. Returns the index, an index setter for j/k and an id setter.
  */
@@ -272,7 +327,8 @@ export function NowPageClient() {
   const [repoFilter, setRepoFilter] = useState<string | null>(() => getLocalStorage<string | null>(FILTER_KEY, null));
   const chips = useChips(feed.tasks, feed.repos, dis.dismissed);
   const view = useMemo(() => buildNowFeed(feed.tasks, repoFilter, dis.dismissed), [feed.tasks, repoFilter, dis.dismissed]);
-  const flat = useMemo(() => [...view.needs, ...view.review, ...view.running], [view]);
+  const { review, folded, unfold } = useReviewFold(view.review);
+  const flat = useMemo(() => [...view.needs, ...review, ...view.running], [view, review]);
   const { focus, setFocus, setFocusId } = useRowFocus(flat);
   const acts = useRowActions(feed);
   const all = useMemo(() => buildNowFeed(feed.tasks, null, dis.dismissed), [feed.tasks, dis.dismissed]);
@@ -345,14 +401,14 @@ export function NowPageClient() {
         <QuotaStrip accounts={quota} now={now} />
         <FilterChips chips={chips} value={repoFilter} onChange={pickFilter} />
         {feed.status === "loading" ? (
-          <div className="px-3 text-sm text-muted-foreground">{t("loading")}</div>
+          <LoadingRows />
         ) : (
           <>
             {view.needs.length === 0 ? <AllClear running={view.running.length} /> : (
               <Band title={t("bandNeeds")} count={view.needs.length} tone="text-warning">{view.needs.map(row)}</Band>
             )}
             {jobs && jobs.stuck.length > 0 && <JobsBand jobs={jobs.stuck} />}
-            <Band title={t("bandReview")} count={view.review.length} tone="text-info">{view.review.map(row)}</Band>
+            <Band title={t("bandReview")} count={view.review.length} tone="text-info">{review.map(row)}{folded > 0 && <UnfoldRow count={folded} onClick={unfold} />}</Band>
             <Band title={t("bandRunning")} count={view.running.length}>{view.running.map(row)}</Band>
             <Footer rest={view.restCount} dismissed={all.dismissedCount} onBoard={acts.board} onRestore={dis.restoreAll} />
           </>

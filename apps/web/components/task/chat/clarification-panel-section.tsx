@@ -16,9 +16,15 @@ import type {
 } from "@/hooks/use-late-clarification-message";
 import type { MessageAdmissionOutcome } from "@/hooks/use-message-handler";
 import { useResponsiveBreakpoint } from "@/hooks/use-responsive-breakpoint";
+import { cn } from "@/lib/utils";
 import { useClarificationResizeState } from "./clarification-draft-context";
 
 const MIN_PANEL_HEIGHT = 120;
+// Phones give a pending question most of the screen: answering it is the only thing the agent waits for.
+const PHONE_MAX_HEIGHT_VH = 75;
+const PHONE_RESERVED_HEIGHT_PX = 8;
+// Below this height (an open phone keyboard, a short window) pinned bars would cover the choices, so nothing pins.
+const MIN_PINNED_HEIGHT = 280;
 const EMPTY_HOST_REFS: readonly RefObject<HTMLElement | null>[] = [];
 
 type ClarificationPanelSectionProps = {
@@ -104,13 +110,15 @@ export function ClarificationPanelSection({
     resetAllHeights,
     resizeHandleProps,
   } = useResizableClarificationOverlay({
-    initialMaxHeightVh,
+    initialMaxHeightVh: isMobile
+      ? Math.max(initialMaxHeightVh, PHONE_MAX_HEIGHT_VH)
+      : initialMaxHeightVh,
     allocationRef: disclosure?.clarificationAllocationRef ?? allocationRef,
     anchorRef,
     reservedSiblingRefs,
     reservedHeightPx: disclosure?.clarificationAllocationRef
       ? (disclosure.clarificationReservedHeightPx ?? reservedHeightPx)
-      : reservedHeightPx,
+      : Math.min(reservedHeightPx, isMobile ? PHONE_RESERVED_HEIGHT_PX : reservedHeightPx),
     isPhone: isMobile,
     sizingState,
   });
@@ -187,13 +195,29 @@ function clarificationContainerClassName(compact: boolean, footerScrollFallback:
   return "flex min-h-[7.5rem] flex-col overflow-hidden overscroll-contain";
 }
 
+/** Reports whether the question's header and answer bar pin to the panel's edges. */
+function isPinned(
+  footerScrollFallback: boolean,
+  height: number | null,
+  maxHeight: number,
+): boolean {
+  return !footerScrollFallback && (height ?? maxHeight) >= MIN_PINNED_HEIGHT;
+}
+
 function clarificationScrollRegionClassName(
   compact: boolean,
   footerScrollFallback: boolean,
+  pinned: boolean,
+  multi: boolean,
 ): string {
   if (compact) return "hidden";
   if (footerScrollFallback) return "min-h-0 flex-1 overflow-visible px-1";
-  return "min-h-0 flex-1 overflow-y-auto px-1";
+  // Keeps a focused choice clear of the pinned bars.
+  return cn(
+    "min-h-0 flex-1 overflow-y-auto px-1",
+    pinned && "scroll-pb-20",
+    pinned && multi && "scroll-pt-28 md:scroll-pt-12",
+  );
 }
 
 function ClarificationCollapsedHeader({
@@ -281,8 +305,13 @@ function ClarificationPanelContent({
         ...(height !== null && !footerScrollFallback ? { height } : {}),
       };
 
+  const pinned = isPinned(footerScrollFallback, height, maxHeight);
+
   return (
-    <div className="relative flex-shrink-0 border-t border-sky-400/30 bg-card">
+    <div
+      data-question-open={compact ? undefined : ""}
+      className="relative flex-shrink-0 border-t border-sky-400/30 bg-card"
+    >
       {!compact && <ResizeHandle {...resizeHandleProps} />}
       <div
         ref={containerRef}
@@ -304,7 +333,13 @@ function ClarificationPanelContent({
         <div
           id={contentId}
           data-testid="clarification-scroll-region"
-          className={clarificationScrollRegionClassName(compact, footerScrollFallback)}
+          data-question-panel={pinned ? "" : undefined}
+          className={clarificationScrollRegionClassName(
+            compact,
+            footerScrollFallback,
+            pinned,
+            questionCount > 1,
+          )}
         >
           <ClarificationInputOverlay
             messages={messages}

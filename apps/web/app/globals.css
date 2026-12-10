@@ -2285,6 +2285,54 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   animation: queue-panel-close 180ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
+/* Confirms a choice where it was made: the check pops once as it appears. */
+@utility animate-confirm {
+  animation: confirm-pop 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes confirm-pop {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+  60% {
+    opacity: 1;
+    scale: 1.2;
+  }
+}
+
+/* Grows a small control's touch area to at least 44x44px on touch screens without changing how it looks. */
+@utility touch-hit {
+  @media (pointer: coarse) {
+    position: relative;
+    &::after {
+      content: "";
+      position: absolute;
+      inset: min(0px, calc((100% - 44px) / 2));
+    }
+  }
+}
+
+/* Uncovers a panel from the edge of the control that opened it. */
+@utility animate-unfold {
+  animation: unfold 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes unfold {
+  from {
+    clip-path: inset(0 0 100% 0);
+    opacity: 0;
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-confirm,
+  .animate-unfold {
+    animation: none;
+  }
+}
+
 /* Unified AppSidebar — header/text content fades in when the rail expands
  * from its collapsed (icon-only) state. */
 @keyframes app-sidebar-fade-in {
