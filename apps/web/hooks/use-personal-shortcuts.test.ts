@@ -1,9 +1,22 @@
 /**
- * Tests the personal shortcut key matching and the needs-you stepping.
+ * Tests the personal shortcut key matching, the needs-you stepping, and that the keys work inside a canvas.
  */
-import { describe, expect, it } from "vitest";
+import { cleanup, renderHook } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ShortcutTargetProvider, useShortcutTargets } from "@/lib/keyboard/shortcut-targets";
 import { buildNowFeed, type NowTask } from "@/lib/now/now-feed";
-import { personalAction, stepNeedsYou } from "./use-personal-shortcuts";
+import { personalAction, stepNeedsYou, usePersonalShortcuts } from "./use-personal-shortcuts";
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/routing/client-router", () => {
+  const router = { push };
+  return { useRouter: () => router };
+});
+vi.mock("@/components/state-provider", () => {
+  const store = { getState: () => ({ workspaces: { activeId: "ws" } }) };
+  return { useAppStoreApi: () => store };
+});
+afterEach(cleanup);
 
 /**
  * Builds a task asking a question (or wanting approval) at the given hour.
@@ -51,5 +64,27 @@ describe("stepNeedsYou", () => {
     expect(stepNeedsYou(feed, "a", "prev")).toBe("b");
     expect(stepNeedsYou(feed, null, "next")).toBe("a");
     expect(stepNeedsYou(feed, null, "prev")).toBe("b");
+  });
+});
+
+describe("usePersonalShortcuts", () => {
+  it("opens Now from a focused canvas, and stops once the canvas is gone", () => {
+    const frame = document.body.appendChild(document.createElement("iframe"));
+    const canvas = frame.contentDocument!;
+    const { result } = renderHook(
+      () => {
+        usePersonalShortcuts();
+        return useShortcutTargets();
+      },
+      { wrapper: ShortcutTargetProvider },
+    );
+    const remove = result.current.addCanvas(canvas);
+    const init = { code: "KeyN", key: "n", metaKey: true, altKey: true, bubbles: true };
+    canvas.body.dispatchEvent(new KeyboardEvent("keydown", init));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/now");
+    remove();
+    canvas.body.dispatchEvent(new KeyboardEvent("keydown", init));
+    expect(push).toHaveBeenCalledTimes(1);
+    frame.remove();
   });
 });
