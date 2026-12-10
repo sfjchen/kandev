@@ -4,37 +4,41 @@
  * Offers Archive on a recovery card whose own actions failed. Archiving settles a session that can no longer be
  * resumed (it also resolves an open delivery recovery block), so a stuck card always has a way out.
  */
-import { useCallback, useState } from "react";
 import { IconArchive } from "@tabler/icons-react";
 import { controlSizingClassName } from "@kandev/ui/control-sizing";
 import { Button } from "@kandev/ui/button";
 import { useTranslation } from "react-i18next";
-import { useArchiveAndSwitchTask } from "@/hooks/use-task-actions";
+import { useTaskArchiveConfirm } from "@/hooks/use-task-archive-confirm";
+import { TaskArchiveConfirmFlow } from "@/components/task/task-archive-confirm-flow";
+import type { SessionRecoveryActions } from "@/hooks/domains/session/use-session-recovery-actions";
 
 /**
- * Archives the task and moves on to the next one, showing a message when the archive itself fails.
+ * Returns the Archive button for a recovery card's trailing slot once recovery failed or a guard blocks it for good,
+ * else undefined, since any trailing content keeps the card's action row visible.
+ */
+export function stuckTaskArchive(
+  taskId: string | null | undefined,
+  actions: Pick<SessionRecoveryActions, "recoveryError" | "guardDetails">,
+) {
+  const stuck = actions.recoveryError || (actions.guardDetails && !actions.guardDetails.retryable);
+  return taskId && stuck ? <ArchiveStuckTaskButton taskId={taskId} /> : undefined;
+}
+
+/**
+ * Archives the task through the shared, preference-aware confirmation, which warns about other running sessions
+ * and toasts when the archive fails.
  */
 export function ArchiveStuckTaskButton({ taskId }: { taskId: string }) {
   const { t } = useTranslation();
-  const archive = useArchiveAndSwitchTask();
-  const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
-  const handleArchive = useCallback(async () => {
-    setState("busy");
-    try {
-      await archive(taskId);
-      setState("idle");
-    } catch {
-      setState("failed");
-    }
-  }, [archive, taskId]);
+  const archive = useTaskArchiveConfirm(taskId);
 
   return (
     <>
       <Button
         type="button"
         variant="default"
-        disabled={state === "busy"}
-        onClick={() => void handleArchive()}
+        disabled={archive.isPending}
+        onClick={archive.requestArchive}
         data-testid="recovery-archive-button"
         className={controlSizingClassName(
           "standard",
@@ -44,11 +48,11 @@ export function ArchiveStuckTaskButton({ taskId }: { taskId: string }) {
         <IconArchive aria-hidden="true" className="size-3.5 shrink-0" />
         {t("task:archive")}
       </Button>
-      {state === "failed" && (
-        <p role="status" className="w-full text-xs text-muted-foreground">
-          {t("task:failedToArchiveTask")}
-        </p>
-      )}
+      <TaskArchiveConfirmFlow
+        taskId={taskId}
+        archive={archive}
+        confirmTestId="recovery-archive-confirm"
+      />
     </>
   );
 }

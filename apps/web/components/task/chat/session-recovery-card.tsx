@@ -1,5 +1,6 @@
 "use client";
 
+import { stuckTaskArchive } from "./archive-stuck-task-button";
 import { useRef, useEffect, useLayoutEffect, useState } from "react";
 import Link from "@/components/routing/app-link";
 import { IconAlertTriangle } from "@tabler/icons-react";
@@ -127,12 +128,12 @@ export function SessionRecoveryCard({
   const ref = useRef<HTMLDivElement>(null);
   const [relocationConfirmationOpen, setRelocationConfirmationOpen] = useState(false);
   const profileExists = useSessionProfileExists(model.sessionId);
-
   const projectionMatchesModel = workspaceRecoveryMatchesModel(model, actions.workspaceRecovery);
   const context = useTaskLaunchErrorContext();
+  const taskId = context?.taskId;
   const automaticRecovery = matchingAutomaticRecovery(
     context?.automaticRecovery,
-    context?.taskId,
+    taskId,
     model.sessionId,
   );
   const recoveryActions = {
@@ -199,8 +200,9 @@ export function SessionRecoveryCard({
             workspaceRecoveryRelevant ? actions.workspaceRecoveryStatusCheck : "idle"
           }
           onCheckWorkspaceRecoveryStatus={() => void actions.checkWorkspaceRecoveryStatus()}
+          trailingActions={stuckTaskArchive(taskId, actions)}
         />
-        <AdditionalActions model={model} taskId={context?.taskId} />
+        <AdditionalActions model={model} taskId={taskId} />
         <div className="mt-3 min-w-0 border-t border-border pt-1 [&_pre]:bg-muted">
           <SessionErrorDetails structuredFields={detailFields}>{details}</SessionErrorDetails>
         </div>
