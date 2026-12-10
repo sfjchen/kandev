@@ -17,8 +17,11 @@ const STOP_BUTTON = "recovery-stop-button";
 const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   stop: vi.fn(),
+  archive: vi.fn(),
   agentProfiles: [{ id: "profile-1" }],
 }));
+
+vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => mocks.archive }));
 
 vi.mock("@/components/state-provider", () => ({
   useOptionalAppStoreApi: () => mocks,
@@ -248,6 +251,7 @@ describe("SessionStoppedBanner delivery recovery", () => {
       allowed_actions: ["resume_interrupted"],
     });
     render(<BannerHarness mode="recoverable" uncertainDelivery />);
+    expect(screen.queryByTestId("recovery-archive-button")).toBeNull();
 
     expect(
       screen.getByText(
@@ -273,6 +277,8 @@ describe("SessionStoppedBanner delivery recovery", () => {
     expect((await screen.findByTestId("delivery-stop-outcome-unconfirmed")).textContent).toBe(
       "Stop was requested. The prompt outcome is still unknown.",
     );
+    fireEvent.click(screen.getByTestId("recovery-archive-button"));
+    await waitFor(() => expect(mocks.archive).toHaveBeenCalledWith(TASK_ID));
   });
 
   it.each([null, "older-workspace-error"])(

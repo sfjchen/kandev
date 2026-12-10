@@ -47,9 +47,11 @@ function AgentLogoImage({ agentName, size = 16, className }: AgentLogoProps) {
   const [error, setError] = useState(false);
 
   const variant = resolvedTheme === "dark" ? "dark" : "light";
-  const logoUrl = mounted
-    ? `${getBackendConfig().apiBaseUrl}/api/v1/agents/${encodeURIComponent(agentName)}/logo?variant=${variant}`
-    : null;
+  // the auto-switch profile's "dynamic" agent has no logo on the server, so it keeps the fallback icon
+  const logoUrl =
+    mounted && agentName !== "dynamic"
+      ? `${getBackendConfig().apiBaseUrl}/api/v1/agents/${encodeURIComponent(agentName)}/logo?variant=${variant}`
+      : null;
 
   // Read from cache during render to avoid setState in effect
   const cachedSrc = logoUrl ? (logoCache.get(logoUrl) ?? null) : null;

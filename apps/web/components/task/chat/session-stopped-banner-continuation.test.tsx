@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   stop: vi.fn().mockResolvedValue(true),
 }));
 
+vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => vi.fn() }));
+
 vi.mock("@/components/state-provider", () => ({
   useAppStore: (selector: (state: unknown) => unknown) =>
     selector({
