@@ -483,7 +483,7 @@ export const SessionMobileTopBar = memo(function SessionMobileTopBar(
         className="flex items-center gap-2 min-w-0 flex-1"
         data-testid="mobile-task-identity"
       >
-        <Button variant="ghost" size="icon-sm" asChild>
+        <Button variant="ghost" size="icon-sm" className="touch-hit" asChild>
           <Link
             href={linkToTaskOverview({ workspaceId: props.workspaceId ?? undefined })}
             aria-label={t("task:taskOverview")}

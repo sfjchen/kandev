@@ -672,7 +672,9 @@ test.describe("Clarification flow", () => {
     const card = session.clarificationQuestionCardById("markdown");
     const firstOption = session.clarificationOption("Postgres");
 
-    await expect(card.getByTestId("clarification-question-title").locator("code")).toHaveText("DB");
+    await expect(overlay.getByTestId("clarification-question-title").locator("code")).toHaveText(
+      "DB",
+    );
     await expect(card.locator("strong").filter({ hasText: "one" })).toBeVisible();
     await expect(card.locator("ol > li")).toHaveCount(2);
     const guidance = card.getByRole("link", { name: "storage guidance" });

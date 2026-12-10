@@ -2,6 +2,7 @@
 
 import { useTheme } from "@/components/theme/app-theme";
 import Editor from "@monaco-editor/react";
+import { IconSwap } from "@kandev/ui/icon-swap";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 import { cn } from "@/lib/utils";
 import { getMonacoLanguageFromName } from "@/lib/editor/language-map";
@@ -37,17 +38,19 @@ export function MonacoCodeBlock({ children, className }: MonacoCodeBlockProps) {
           "absolute top-1 right-2 z-10",
           "p-1.5 rounded-md",
           "bg-white/10 hover:bg-white/20",
-          "transition-all duration-200",
-          "opacity-0 group-hover/code-block:opacity-100",
+          "transition-[opacity,background-color] duration-150",
+          "opacity-0 group-hover/code-block:opacity-100 focus-visible:opacity-100",
+          // Touch has no hover to reveal it, and needs a 44px target.
+          "[@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5",
           "cursor-pointer",
         )}
         title={t("editors:copyCode")}
       >
-        {copied ? (
-          <IconCheck className="h-3 w-3 text-green-400" />
-        ) : (
-          <IconCopy className="h-3 w-3 text-gray-400" />
-        )}
+        <IconSwap
+          on={copied}
+          from={<IconCopy className="h-3 w-3 text-gray-400" />}
+          to={<IconCheck className="h-3 w-3 text-green-400" />}
+        />
       </button>
 
       <Editor
