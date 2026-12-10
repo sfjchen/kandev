@@ -7,7 +7,12 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   recoveryBlocks: [] as Record<string, unknown>[],
 }));
-vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => vi.fn() }));
+vi.mock("@/hooks/use-task-archive-confirm", () => ({
+  useTaskArchiveConfirm: () => ({ requestArchive: vi.fn(), isPending: false }),
+}));
+vi.mock("@/components/task/task-archive-confirm-flow", () => ({
+  TaskArchiveConfirmFlow: () => null,
+}));
 
 vi.mock("@/components/state-provider", () => ({
   useAppStore: (selector: (state: unknown) => unknown) =>

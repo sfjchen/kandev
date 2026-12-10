@@ -2,11 +2,6 @@
  * The Now screen: 1 glanceable page with what needs the user first, then finished work to
  * review, then a compact list of running agents. Everything else stays behind the Board link.
  */
-import {
-  getStoredTaskListingView,
-  resolveHomeTaskListingRedirect,
-  setStoredTaskListingView,
-} from "@/lib/task-listing/view-preference";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconCircleCheck, IconLayoutKanban } from "@tabler/icons-react";
@@ -185,13 +180,7 @@ function useRowActions(feed: ReturnType<typeof useNowFeed>) {
   const { toast } = useToast();
   const [replyFor, setReplyFor] = useState<string | null>(null);
   const open = useCallback((item: NowItem) => router.push(linkToTask(item.task.id)), [router]);
-  // a remembered List or Threads view would redirect the overview away from the board
-  const board = useCallback(() => {
-    if (resolveHomeTaskListingRedirect(getStoredTaskListingView() ?? "kanban", undefined, undefined)) {
-      setStoredTaskListingView("kanban");
-    }
-    router.push(linkToTaskOverview());
-  }, [router]);
+  const board = useCallback(() => router.push(linkToTaskOverview({ board: true })), [router]);
   const done = useCallback(
     (item: NowItem) => {
       feed.done(item.task).then(

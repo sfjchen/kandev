@@ -23,7 +23,12 @@ vi.mock("@/components/state-provider", () => ({
 }));
 
 const archive = vi.hoisted(() => vi.fn());
-vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => archive }));
+vi.mock("@/hooks/use-task-archive-confirm", () => ({
+  useTaskArchiveConfirm: () => ({ requestArchive: archive, isPending: false }),
+}));
+vi.mock("@/components/task/task-archive-confirm-flow", () => ({
+  TaskArchiveConfirmFlow: () => null,
+}));
 
 import type { TaskSession } from "@/lib/types/http";
 import { WebSocketRequestError } from "@/lib/ws/client";
@@ -196,7 +201,15 @@ describe("DynamicRouteRecovery failed actions", () => {
       "successor launch failed",
     );
     fireEvent.click(screen.getByTestId("recovery-archive-button"));
-    await waitFor(() => expect(archive).toHaveBeenCalledWith("task-1"));
+    expect(archive).toHaveBeenCalledTimes(1);
     expect(mocks.setTaskSession).not.toHaveBeenCalled();
+  });
+
+  it("treats a retry that lands back at action_required as failed", async () => {
+    mocks.request.mockResolvedValueOnce({ route_generation: 3, state: "action_required" });
+    render(<DynamicRouteRecovery session={session} />);
+    fireEvent.click(screen.getByTestId(RETRY_TEST_ID));
+    expect(await screen.findByTestId("dynamic-route-action-failed")).toBeTruthy();
+    expect(screen.getByTestId("recovery-archive-button")).toBeTruthy();
   });
 });

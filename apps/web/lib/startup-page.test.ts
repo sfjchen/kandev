@@ -18,6 +18,17 @@ function recentTask(taskId: string, workspaceId: string): RecentTaskEntry {
 }
 
 describe("startup page resolution", () => {
+  it("opens the board for listing=kanban without touching the remembered List", () => {
+    expect(
+      resolveStartupListingRedirect({
+        startupPage: "threads",
+        preferredView: "list",
+        workspaceId: WORKSPACE_ID,
+        searchParams: new URLSearchParams("home=overview&listing=kanban"),
+      }),
+    ).toBeNull();
+  });
+
   // Test-only contract coverage for the existing startup fallbacks.
   it("leaves onboarding reachable without a workspace for fixed Threads", () => {
     expect(

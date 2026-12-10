@@ -24,7 +24,12 @@ const mocks = vi.hoisted(() => ({
   remoteRuntimes: ["sprites", "ssh", "remote_docker", "k8s", "plugin_remote"] as const,
 }));
 
-vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => mocks.archive }));
+vi.mock("@/hooks/use-task-archive-confirm", () => ({
+  useTaskArchiveConfirm: () => ({ requestArchive: mocks.archive, isPending: false }),
+}));
+vi.mock("@/components/task/task-archive-confirm-flow", () => ({
+  TaskArchiveConfirmFlow: () => null,
+}));
 
 vi.mock("@/components/state-provider", () => ({
   useOptionalAppStoreApi: () => mocks,
@@ -322,7 +327,7 @@ describe("SessionStoppedBanner delivery recovery", () => {
       "Stop was requested. The prompt outcome is still unknown.",
     );
     fireEvent.click(screen.getByTestId("recovery-archive-button"));
-    await waitFor(() => expect(mocks.archive).toHaveBeenCalledWith(TASK_ID));
+    expect(mocks.archive).toHaveBeenCalledTimes(1);
   });
 
   it.each([null, "older-workspace-error"])(
