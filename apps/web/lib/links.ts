@@ -29,12 +29,16 @@ export function linkToTaskOverview({
   workspaceId,
   workflowId,
   graphFocusTaskId,
+  board,
 }: {
   workspaceId?: string;
   workflowId?: string;
   graphFocusTaskId?: string;
+  /** Opens the board even when List or Threads is the remembered view, without changing that preference. */
+  board?: boolean;
 } = {}): string {
   const params = new URLSearchParams({ home: "overview" });
+  if (board) params.set("listing", "kanban");
   if (workspaceId) params.set("workspaceId", workspaceId);
   if (workflowId) params.set("workflowId", workflowId);
   if (graphFocusTaskId) params.set(BOARD_GRAPH_FOCUS_PARAM, graphFocusTaskId);

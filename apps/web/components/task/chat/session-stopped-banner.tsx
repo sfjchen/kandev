@@ -16,7 +16,7 @@ import {
   type SessionRecoveryActions,
 } from "@/hooks/domains/session/use-session-recovery-actions";
 import { ManagedCloneRelocationConfirmation } from "./managed-clone-relocation-confirmation";
-import { ArchiveStuckTaskButton } from "./archive-stuck-task-button";
+import { ArchiveStuckTaskButton, stuckTaskArchive } from "./archive-stuck-task-button";
 import { addHistoryContinuationChoice } from "./messages/action-message-recovery";
 import { sessionRecoveryFailureLabel } from "./session-recovery-failure-label";
 
@@ -443,6 +443,7 @@ function StoppedSessionRecoveryControls({
           : "idle"
       }
       onCheckWorkspaceRecoveryStatus={() => void props.actions.checkWorkspaceRecoveryStatus()}
+      trailingActions={stuckTaskArchive(props.taskId, props.actions)}
     />
   );
 }

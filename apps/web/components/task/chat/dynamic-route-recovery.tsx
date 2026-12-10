@@ -48,7 +48,8 @@ async function applyRouteAction(
   action: RouteAction,
 ): Promise<RouteActionResult | { failed: string } | null> {
   const client = getWebSocketClient();
-  if (!client || session.route_generation === undefined) return null;
+  if (session.route_generation === undefined) return null;
+  if (!client) return { failed: "" };
   try {
     const result = await client.request<RouteActionResult>(
       "session.route_action",
@@ -223,6 +224,10 @@ export function DynamicRouteRecovery({ session }: { session: TaskSession | null 
       }
       const current = store.getState().taskSessions.items[session.id];
       if (!result || !current) return;
+      // a retry whose new agent fails to launch still replies with success, back at action_required
+      if ((action === "retry" || action === "try_next") && result.state === "action_required") {
+        setFailure({ sessionId: before.id, message: current.error_message ?? "" });
+      }
       // Action replies have no revision within a generation. A later session
       // projection owns that generation, including a retry that already failed.
       if (current !== before && (current.route_generation ?? -1) >= result.route_generation) return;
