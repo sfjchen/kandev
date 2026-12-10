@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { PanelLoadingState } from "@/components/panel-loading-state";
 import { Button } from "@kandev/ui/button";
 import type { FileTreeNode } from "@/lib/types/backend";
@@ -20,6 +21,45 @@ type RenderSessionOrLoadStateInput = {
   onRestoreWorkspace?: () => void;
   restoreWorkspaceDisabled?: boolean;
 };
+
+const WAITING_LIMIT_MS = 15_000;
+
+/**
+ * Shows why the file tree is not loaded, with a Retry link.
+ */
+function ManualLoadState({
+  loadError,
+  onRetry,
+}: {
+  loadError: string | null;
+  onRetry: () => void;
+}) {
+  return (
+    <div data-testid="file-tree-manual" className="p-4 text-sm text-muted-foreground space-y-2">
+      <div>{loadError ?? t("task:workspaceIsStillStarting")}</div>
+      <button
+        type="button"
+        className="text-xs text-foreground underline cursor-pointer"
+        onClick={onRetry}
+      >
+        {t("task:retry")}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Shows the workspace spinner for 15 s, then the Retry link, so a workspace that never starts does not spin forever.
+ */
+function WaitingLoadState(props: { loadError: string | null; onRetry: () => void }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), WAITING_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (late) return <ManualLoadState {...props} />;
+  return <PanelLoadingState testId="file-tree-waiting" label={t("task:preparingWorkspace")} />;
+}
 
 export function renderSessionOrLoadState({
   isSessionFailed,
@@ -51,22 +91,9 @@ export function renderSessionOrLoadState({
     return <PanelLoadingState label={t("task:loadingFiles")} />;
   }
   if (loadState === "waiting") {
-    return <PanelLoadingState testId="file-tree-waiting" label={t("task:preparingWorkspace")} />;
+    return <WaitingLoadState loadError={loadError} onRetry={onRetry} />;
   }
-  if (loadState === "manual") {
-    return (
-      <div data-testid="file-tree-manual" className="p-4 text-sm text-muted-foreground space-y-2">
-        <div>{loadError ?? t("task:workspaceIsStillStarting")}</div>
-        <button
-          type="button"
-          className="text-xs text-foreground underline cursor-pointer"
-          onClick={onRetry}
-        >
-          {t("task:retry")}
-        </button>
-      </div>
-    );
-  }
+  if (loadState === "manual") return <ManualLoadState loadError={loadError} onRetry={onRetry} />;
   return null;
 }
 

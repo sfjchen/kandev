@@ -22,6 +22,9 @@ vi.mock("@/components/state-provider", () => ({
     selector({ setTaskSession: mocks.setTaskSession }),
 }));
 
+const archive = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => archive }));
+
 import type { TaskSession } from "@/lib/types/http";
 import { WebSocketRequestError } from "@/lib/ws/client";
 import { DynamicRouteRecovery } from "./dynamic-route-recovery";
@@ -180,5 +183,20 @@ describe("DynamicRouteRecovery actions", () => {
         }),
       );
     });
+  });
+});
+
+describe("DynamicRouteRecovery failed actions", () => {
+  it("shows the server's error and offers Archive only after an action fails", async () => {
+    mocks.request.mockRejectedValueOnce(new Error("dynamic route action successor launch failed"));
+    render(<DynamicRouteRecovery session={session} />);
+    expect(screen.queryByTestId("recovery-archive-button")).toBeNull();
+    fireEvent.click(screen.getByTestId(RETRY_TEST_ID));
+    expect((await screen.findByTestId("dynamic-route-action-failed")).textContent).toContain(
+      "successor launch failed",
+    );
+    fireEvent.click(screen.getByTestId("recovery-archive-button"));
+    await waitFor(() => expect(archive).toHaveBeenCalledWith("task-1"));
+    expect(mocks.setTaskSession).not.toHaveBeenCalled();
   });
 });

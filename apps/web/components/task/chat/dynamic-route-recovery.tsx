@@ -9,6 +9,8 @@ import { agentProfileId as toAgentProfileId } from "@/lib/types/ids";
 import type { TaskSession } from "@/lib/types/http";
 import { getWebSocketClient } from "@/lib/ws/connection";
 import { WebSocketRequestError } from "@/lib/ws/client";
+import { sanitizeSessionErrorDetails } from "@/lib/session-error-details";
+import { ArchiveStuckTaskButton } from "./archive-stuck-task-button";
 import { useComposerActivity } from "./composer-disclosure";
 
 const ROUTE_REASON_KEYS: Record<string, string> = {
@@ -38,10 +40,13 @@ function isRouteActionResult(value: unknown): value is RouteActionResult {
   return typeof result.route_generation === "number" && typeof result.state === "string";
 }
 
+/**
+ * Sends a route action and returns the new route, or the error text when the server refused it.
+ */
 async function applyRouteAction(
   session: TaskSession,
   action: RouteAction,
-): Promise<RouteActionResult | null> {
+): Promise<RouteActionResult | { failed: string } | null> {
   const client = getWebSocketClient();
   if (!client || session.route_generation === undefined) return null;
   try {
@@ -58,9 +63,9 @@ async function applyRouteAction(
   } catch (error) {
     if (error instanceof WebSocketRequestError && error.code === "CONFLICT") {
       const route = error.details?.route;
-      return isRouteActionResult(route) ? route : null;
+      if (isRouteActionResult(route)) return route;
     }
-    return null;
+    return { failed: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -139,7 +144,9 @@ function DynamicRouteRecoveryActions({
   pendingAction,
   onAction,
   pendingWait,
+  failedTaskId,
 }: {
+  failedTaskId: string | null;
   pendingAction: RouteAction | null;
   onAction: (action: RouteAction) => void;
   pendingWait: boolean;
@@ -190,12 +197,15 @@ function DynamicRouteRecoveryActions({
       >
         {t("dynamicRouteStop")}
       </Button>
+      {failedTaskId && <ArchiveStuckTaskButton taskId={failedTaskId} />}
     </div>
   );
 }
 
 export function DynamicRouteRecovery({ session }: { session: TaskSession | null }) {
   const [pendingAction, setPendingAction] = useState<RouteAction | null>(null);
+  const [failure, setFailure] = useState<{ sessionId: string; message: string } | null>(null);
+  const { t } = useTranslation("task");
   const store = useAppStoreApi();
 
   const handleAction = useCallback(
@@ -204,8 +214,13 @@ export function DynamicRouteRecovery({ session }: { session: TaskSession | null 
       const before = store.getState().taskSessions.items[session.id];
       if (!before) return;
       setPendingAction(action);
+      setFailure(null);
       const result = await applyRouteAction(before, action);
       setPendingAction(null);
+      if (result && "failed" in result) {
+        setFailure({ sessionId: before.id, message: result.failed });
+        return;
+      }
       const current = store.getState().taskSessions.items[session.id];
       if (!result || !current) return;
       // Action replies have no revision within a generation. A later session
@@ -230,15 +245,29 @@ export function DynamicRouteRecovery({ session }: { session: TaskSession | null 
   const pendingWait =
     session.route_state === "waiting_for_reset" || session.route_state === "retry_wait";
 
+  const shownFailure = failure?.sessionId === session.id ? failure : null;
+
   return (
     <section
       className="mb-2 flex flex-col gap-3 rounded-md border border-border bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between"
       data-testid="dynamic-route-recovery"
     >
-      <DynamicRouteRecoverySummary session={session} />
+      <div className="min-w-0">
+        <DynamicRouteRecoverySummary session={session} />
+        {shownFailure && (
+          <p
+            role="status"
+            data-testid="dynamic-route-action-failed"
+            className="mt-1 wrap-anywhere text-sm"
+          >
+            {sanitizeSessionErrorDetails(shownFailure.message, 240) || t("failedToResumeSession")}
+          </p>
+        )}
+      </div>
       <DynamicRouteRecoveryActions
         pendingAction={pendingAction}
         pendingWait={pendingWait}
+        failedTaskId={shownFailure ? session.task_id : null}
         onAction={(action) => void handleAction(action)}
       />
     </section>

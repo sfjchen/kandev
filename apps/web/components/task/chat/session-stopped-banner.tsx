@@ -16,6 +16,7 @@ import {
   type SessionRecoveryActions,
 } from "@/hooks/domains/session/use-session-recovery-actions";
 import { ManagedCloneRelocationConfirmation } from "./managed-clone-relocation-confirmation";
+import { ArchiveStuckTaskButton } from "./archive-stuck-task-button";
 import { addHistoryContinuationChoice } from "./messages/action-message-recovery";
 import { sessionRecoveryFailureLabel } from "./session-recovery-failure-label";
 
@@ -205,9 +206,11 @@ function UncertainDeliveryActions({
   actions,
   busyAction,
   blocked,
+  recoveryFailed,
   taskId,
   sessionId,
 }: {
+  recoveryFailed: boolean;
   actions: RecoveryChoice[];
   busyAction: SessionRecoveryActions["busyAction"];
   blocked: boolean;
@@ -245,21 +248,26 @@ function UncertainDeliveryActions({
             : undefined
         }
         trailingActions={
-          <Button
-            type="button"
-            variant="outline"
-            aria-label={t("task:stop")}
-            disabled={stopping || !taskId || !sessionId}
-            onClick={() => void handleStop()}
-            data-testid="recovery-stop-button"
-            className={controlSizingClassName(
-              "standard",
-              "h-auto min-h-7 w-full cursor-pointer gap-1.5 whitespace-normal py-0.5 md:w-auto",
+          <>
+            {taskId && (recoveryFailed || stopFailed || stopRequested) && (
+              <ArchiveStuckTaskButton taskId={taskId} />
             )}
-          >
-            <IconPlayerStop aria-hidden="true" className="size-3.5 shrink-0" />
-            {stopping ? t("task:stopping") : t("task:stop")}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={t("task:stop")}
+              disabled={stopping || !taskId || !sessionId}
+              onClick={() => void handleStop()}
+              data-testid="recovery-stop-button"
+              className={controlSizingClassName(
+                "standard",
+                "h-auto min-h-7 w-full cursor-pointer gap-1.5 whitespace-normal py-0.5 md:w-auto",
+              )}
+            >
+              <IconPlayerStop aria-hidden="true" className="size-3.5 shrink-0" />
+              {stopping ? t("task:stopping") : t("task:stop")}
+            </Button>
+          </>
         }
       />
       {stopFailed && (
@@ -404,6 +412,10 @@ function StoppedSessionRecoveryControls({
         actions={choices}
         busyAction={busyAction}
         blocked={blocked}
+        recoveryFailed={
+          props.deliveryRecoveryPhase !== "reconnecting" &&
+          Boolean(props.actions.deliveryRecoveryNotice || props.actions.recoveryError)
+        }
         taskId={props.taskId}
         sessionId={props.sessionId}
       />
