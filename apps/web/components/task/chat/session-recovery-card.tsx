@@ -130,10 +130,9 @@ export function SessionRecoveryCard({
   const profileExists = useSessionProfileExists(model.sessionId);
   const projectionMatchesModel = workspaceRecoveryMatchesModel(model, actions.workspaceRecovery);
   const context = useTaskLaunchErrorContext();
-  const taskId = context?.taskId;
   const automaticRecovery = matchingAutomaticRecovery(
     context?.automaticRecovery,
-    taskId,
+    context?.taskId,
     model.sessionId,
   );
   const recoveryActions = {
@@ -200,9 +199,9 @@ export function SessionRecoveryCard({
             workspaceRecoveryRelevant ? actions.workspaceRecoveryStatusCheck : "idle"
           }
           onCheckWorkspaceRecoveryStatus={() => void actions.checkWorkspaceRecoveryStatus()}
-          trailingActions={stuckTaskArchive(taskId, actions)}
+          trailingActions={stuckTaskArchive(context, actions)}
         />
-        <AdditionalActions model={model} taskId={taskId} />
+        <AdditionalActions model={model} taskId={context?.taskId} />
         <div className="mt-3 min-w-0 border-t border-border pt-1 [&_pre]:bg-muted">
           <SessionErrorDetails structuredFields={detailFields}>{details}</SessionErrorDetails>
         </div>

@@ -17,10 +17,11 @@ import type { SessionRecoveryActions } from "@/hooks/domains/session/use-session
  * else undefined, since any trailing content keeps the card's action row visible.
  */
 export function stuckTaskArchive(
-  taskId: string | null | undefined,
+  owner: { taskId?: string | null } | null | undefined,
   actions: Pick<SessionRecoveryActions, "recoveryError" | "guardDetails">,
 ) {
   const stuck = actions.recoveryError || (actions.guardDetails && !actions.guardDetails.retryable);
+  const taskId = owner?.taskId;
   return taskId && stuck ? <ArchiveStuckTaskButton taskId={taskId} /> : undefined;
 }
 
