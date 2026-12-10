@@ -7,6 +7,8 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   recoveryBlocks: [] as Record<string, unknown>[],
 }));
+vi.mock("@/hooks/use-task-actions", () => ({ useArchiveAndSwitchTask: () => vi.fn() }));
+
 vi.mock("@/components/state-provider", () => ({
   useAppStore: (selector: (state: unknown) => unknown) =>
     selector({
