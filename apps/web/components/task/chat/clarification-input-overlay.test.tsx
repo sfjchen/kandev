@@ -777,10 +777,10 @@ describe("ClarificationInputOverlay — lightweight Markdown", () => {
     renderOverlay([message]);
 
     const card = screen.getByTestId("clarification-question-card");
-    const title = Array.from(card.querySelectorAll("span")).find(
-      (element) => element.textContent === "Use fast mode" && element.querySelector("code"),
-    );
-    expect(title).toBeDefined();
+    // A lone question's title sits in the panel header, not in the card.
+    const title = screen.getByTestId("clarification-question-title");
+    expect(title.querySelector("code")?.textContent).toBe("fast");
+    expect(card.contains(title)).toBe(false);
     expect(card.querySelector("ol")?.textContent).toContain("First");
     const guidance = card.querySelector<HTMLAnchorElement>('a[href="https://example.com/storage"]');
     expect(guidance?.textContent).toBe("storage guide");

@@ -119,7 +119,7 @@ test("Needs You bounds a long clarification to the inbox viewport and keeps its 
   const initial = await readHostGeometry(container);
   expect(initial.hostMax).toBeGreaterThan(0);
   expect(initial.maxHeight).toBe(
-    Math.min(Math.round(initial.viewportHeight * 0.5), initial.hostMax),
+    Math.min(Math.round(initial.viewportHeight * 0.75), initial.hostMax),
   );
   const toggle = row.getByTestId("clarification-panel-size-toggle");
   await expect(toggle).toHaveCount(1);

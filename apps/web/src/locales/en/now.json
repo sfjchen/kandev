@@ -9,6 +9,7 @@
   "nothingNeedsYouRunning": "Nothing needs you · {{count}} running",
   "bandNeeds": "Needs you",
   "bandReview": "To review",
+  "showMoreReview": "Show {{count}} more",
   "bandRunning": "Running",
   "restLink": "{{count}} in backlog or done →",
   "keysHint": "j/k move · ↵ open · r reply · e done · x dismiss · b board",

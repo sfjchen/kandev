@@ -222,11 +222,12 @@ function ChatStatusBarRightControls({
 }: ChatStatusBarRightControlsProps) {
   const headerOwnsActions = useContext(PhoneChatSession) === sessionId && !!sessionId;
   const subscriptionUsage = useSessionSubscriptionUsage(headerOwnsActions ? null : sessionId);
+  // On phones an open question takes this row, so more of its choices fit. Collapsing the question brings it back.
   return (
     <div
       data-testid="chat-status-bar-right-controls"
       // Scroll controls come and go; on phones their own row below a notice keeps the transcript still.
-      className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden max-md:[*:has([data-terminal-notice])~&]:basis-full"
+      className="max-md:[[data-question-open]~*_&]:hidden ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden max-md:[*:has([data-terminal-notice])~&]:basis-full"
     >
       {showThreadsLink && <OpenInThreadsButton taskId={taskId} sessionId={sessionId} />}
       {showAutoScrollControl && sessionId && <AutoScrollToggleButton sessionId={sessionId} />}

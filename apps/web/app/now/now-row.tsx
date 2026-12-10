@@ -21,6 +21,7 @@ import {
 import { Button } from "@kandev/ui/button";
 import { Textarea } from "@kandev/ui/textarea";
 import TaskLink from "@/components/routing/task-link";
+import { useSwipeRow } from "@/hooks/use-swipe-row";
 import { cn } from "@/lib/utils";
 import { canReply, shortAge, type NowItem, type NowReason } from "@/lib/now/now-feed";
 
@@ -155,7 +156,7 @@ function ReplyBox({
     void submit(next);
   };
   return (
-    <div className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 mt-2 flex items-end gap-2 pl-7">
+    <div className="animate-unfold mt-2 flex items-end gap-2 sm:pl-7">
       <Textarea
         ref={ref}
         rows={1}
@@ -272,8 +273,29 @@ function RowMeta({
 }
 
 /**
+ * Shows what letting go of a swipe does, in the space the row uncovers; the icon fills in at the act point.
+ */
+function SwipeHint({ side }: { side: "left" | "right" }) {
+  const Icon = side === "left" ? IconX : IconCheck;
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute inset-y-0 grid w-16 scale-75 place-items-center text-muted-foreground opacity-0 transition-[opacity,scale] duration-150 motion-reduce:transition-none group-data-[armed=true]:scale-110",
+        side === "left"
+          ? "right-0 group-data-[swipe=left]:opacity-100"
+          : "left-0 group-data-[swipe=right]:opacity-100 group-data-[armed=true]:text-success",
+      )}
+    >
+      <Icon className="size-5" />
+    </span>
+  );
+}
+
+/**
  * Renders 1 Now row; review and running items use a single dense line from the sm breakpoint up, and every row uses
- * title plus a details line on phones, where 1 line leaves no room for the title.
+ * title plus a details line on phones, where 1 line leaves no room for the title. On touch, swiping left dismisses
+ * the row and swiping right marks a review done, the same as its buttons.
  */
 export function NowRow(props: RowProps) {
   const { t } = useTranslation("now");
@@ -281,12 +303,18 @@ export function NowRow(props: RowProps) {
   const look = LOOK[item.reason ?? "review"];
   const Icon = look.icon;
   const compact = item.bucket !== "needs";
+  const canDone = item.bucket === "review";
+  const swipe = useSwipeRow({
+    onLeft: props.onDismiss,
+    onRight: canDone ? props.onDone : undefined,
+  });
   return (
     <li
+      {...swipe}
       data-focused={focused}
       data-task-id={item.task.id}
       className={cn(
-        "group relative rounded-md px-3 transition-colors duration-150 motion-safe:animate-in motion-safe:fade-in-0",
+        "group relative touch-pan-y overflow-x-clip rounded-md px-3 transition-colors duration-150 motion-safe:animate-in motion-safe:fade-in-0",
         compact ? "py-2.5 sm:py-1.5" : "py-2.5",
         focused ? "bg-muted/70" : "hover:bg-muted/40",
       )}
@@ -299,7 +327,9 @@ export function NowRow(props: RowProps) {
           item.bucket === "running" && "opacity-40",
         )}
       />
-      <div className="flex items-start gap-3">
+      <SwipeHint side="left" />
+      {canDone && <SwipeHint side="right" />}
+      <div className="flex translate-x-(--swipe-x,0px) items-start gap-3 transition-[translate] duration-200 ease-out group-data-swipe:transition-none motion-reduce:transition-none">
         <TaskLink
           taskId={item.task.id}
           onFocus={onFocus}
@@ -317,7 +347,7 @@ export function NowRow(props: RowProps) {
             <div className="flex items-baseline gap-2">
               <span
                 className={cn(
-                  "truncate text-sm",
+                  "line-clamp-2 text-sm sm:line-clamp-1 sm:break-all",
                   item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium",
                 )}
               >
@@ -340,7 +370,11 @@ export function NowRow(props: RowProps) {
         <RowActions {...props} />
       </div>
       {replyOpen && (
-        <ReplyBox onReply={props.onReply} onClose={() => props.onToggleReply(false)} onNext={props.onReplyNext} />
+        <ReplyBox
+          onReply={props.onReply}
+          onClose={() => props.onToggleReply(false)}
+          onNext={props.onReplyNext}
+        />
       )}
     </li>
   );

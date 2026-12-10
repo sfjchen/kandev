@@ -46,6 +46,7 @@ import {
 import { useTouchDrawer } from "@/hooks/use-compact-task-chrome";
 import { useTranslation } from "react-i18next";
 import { Button } from "@kandev/ui/button";
+import { IconSwap } from "@kandev/ui/icon-swap";
 import { forkConversation } from "@/lib/services/session-launch-service";
 import { generateUUID } from "@/lib/uuid";
 
@@ -113,7 +114,12 @@ function CopyButton({ copied, onCopy }: { copied: boolean; onCopy: () => void })
       title={t("task:copyMessage")}
       aria-label={t("task:copyMessageToClipboard")}
     >
-      {copied ? <IconCheck className="h-full w-full" /> : <IconCopy className="h-full w-full" />}
+      <IconSwap
+        on={copied}
+        from={<IconCopy className="h-full w-full" />}
+        to={<IconCheck className="h-full w-full" />}
+        className="size-full"
+      />
     </button>
   );
 }

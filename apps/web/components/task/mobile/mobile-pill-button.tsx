@@ -45,7 +45,7 @@ export const MobilePillButton = forwardRef<HTMLButtonElement, MobilePillButtonPr
         variant="outline"
         size="sm"
         className={cn(
-          "h-8 px-3 gap-2 cursor-pointer",
+          "touch-hit h-8 px-3 gap-2 cursor-pointer",
           fullWidth && "w-full justify-between",
           className,
         )}

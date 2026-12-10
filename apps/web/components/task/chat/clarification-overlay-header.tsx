@@ -16,11 +16,15 @@ import { SHORTCUTS } from "@/lib/keyboard/constants";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
+import { IconSwap } from "@kandev/ui/icon-swap";
+import { ClarificationMarkdown } from "./clarification-markdown";
 import { ClarificationStepper } from "./clarification-overlay-parts";
 
 function clarificationHeaderClassName(total: number): string {
   return cn(
     "flex min-h-11 justify-between",
+    // Holds the stepper and Submit in view while a long question scrolls.
+    total > 1 && "in-data-question-panel:sticky in-data-question-panel:top-0 z-10 bg-card",
     total > 1
       ? "flex-col items-stretch gap-2 px-3 py-2 md:flex-row md:items-center md:gap-3 md:px-4 md:py-0"
       : "items-center gap-3 px-4",
@@ -29,6 +33,8 @@ function clarificationHeaderClassName(total: number): string {
 
 type ClarificationOverlayTopBarProps = {
   total: number;
+  /** Title of a lone question; bundles show the stepper here instead. */
+  title?: string;
   activeIndex: number;
   isAnswered: (index: number) => boolean;
   onJump: (index: number) => void;
@@ -56,6 +62,7 @@ type ClarificationOverlayTopBarProps = {
 // stays under the repo's max-lines-per-function/file limits.
 export function ClarificationOverlayTopBar({
   total,
+  title,
   activeIndex,
   isAnswered,
   onJump,
@@ -81,6 +88,14 @@ export function ClarificationOverlayTopBar({
     <div className={clarificationHeaderClassName(total)} data-testid="clarification-overlay-header">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <IconMessageQuestion className="h-4 w-4 text-blue-500 flex-shrink-0" />
+        {title && (
+          <span
+            data-testid="clarification-question-title"
+            className="line-clamp-2 min-w-0 text-sm text-muted-foreground"
+          >
+            <ClarificationMarkdown variant="inline">{title}</ClarificationMarkdown>
+          </span>
+        )}
         {total > 1 && (
           <ClarificationStepper
             total={total}
@@ -164,18 +179,18 @@ function ClarificationSizeToggle({
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7 flex-shrink-0 cursor-pointer rounded transition-[color,background-color,transform] duration-150 active:scale-[0.96] aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 max-md:h-11 max-md:w-11"
+          className="h-7 w-7 flex-shrink-0 cursor-pointer rounded transition-[color,background-color,scale] duration-150 motion-safe:active:scale-[0.97] aria-disabled:cursor-not-allowed aria-disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 max-md:h-11 max-md:w-11"
           aria-label={label}
           aria-controls={ariaControls}
           aria-disabled={disabled ? "true" : undefined}
           data-testid="clarification-panel-size-toggle"
           onClick={handleClick}
         >
-          {expanded ? (
-            <IconArrowsMinimize className="h-4 w-4" aria-hidden="true" />
-          ) : (
-            <IconArrowsMaximize className="h-4 w-4" aria-hidden="true" />
-          )}
+          <IconSwap
+            on={expanded}
+            from={<IconArrowsMaximize className="h-4 w-4" />}
+            to={<IconArrowsMinimize className="h-4 w-4" />}
+          />
         </Button>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
@@ -198,7 +213,7 @@ function ClarificationSkipButton({
         type="button"
         onClick={onSkip}
         disabled={isSubmitting}
-        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-[color,background-color,transform] duration-150 hover:bg-muted hover:text-foreground active:scale-[0.96] disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:rounded-lg [@media(pointer:coarse)]:bg-muted/60"
+        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-muted-foreground transition-[color,background-color,scale] duration-150 hover:bg-muted hover:text-foreground motion-safe:active:scale-[0.97] disabled:opacity-50 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:rounded-lg [@media(pointer:coarse)]:bg-muted/60"
         data-testid="clarification-skip"
         aria-label={label}
       >
@@ -301,7 +316,7 @@ export function ClarificationHeaderActions({
               aria-label={t("task:submit")}
               data-testid="clarification-submit"
               className={cn(
-                "inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-1 text-xs font-medium transition-[color,background-color,transform] duration-150 active:scale-[0.96] md:w-auto md:gap-1 md:rounded md:px-3 [@media(pointer:coarse)]:min-h-11",
+                "inline-flex w-full items-center justify-center gap-2 rounded-lg px-4 py-1 text-xs font-medium transition-[color,background-color,scale] duration-150 motion-safe:active:scale-[0.97] md:w-auto md:gap-1 md:rounded md:px-3 [@media(pointer:coarse)]:min-h-11",
                 allAnswered && !isSubmitting
                   ? "cursor-pointer bg-blue-500 text-white shadow-sm hover:bg-blue-500/90"
                   : "bg-muted text-muted-foreground cursor-not-allowed",
@@ -336,7 +351,7 @@ export function ClarificationHeaderActions({
           title={t("chat:collapseClarification")}
           data-testid="clarification-collapse-toggle"
           onClick={onCollapse}
-          className="h-6 w-6 flex-shrink-0 cursor-pointer rounded transition-[color,background-color,transform] duration-150 active:scale-[0.96] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:rounded-lg [@media(pointer:coarse)]:bg-muted/60"
+          className="h-6 w-6 flex-shrink-0 cursor-pointer rounded transition-[color,background-color,scale] duration-150 motion-safe:active:scale-[0.97] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 [@media(pointer:coarse)]:rounded-lg [@media(pointer:coarse)]:bg-muted/60"
         >
           <IconChevronDown className="h-4 w-4" />
         </Button>
