@@ -1,13 +1,14 @@
 /**
  * Jon's app-wide shortcuts on top of kandev's configurable ones: Cmd+Option+N opens the Now screen, and
- * Cmd+Option+Down / Up open the next or previous task that needs the user, from anywhere including the composer.
- * They match physical keys (KeyboardEvent.code), since Option changes the typed character on macOS. Cmd+Shift+H stays
- * with Safari web apps (home page). Cmd+Shift+[ / ] stay with kandev's panel tab cycling.
+ * Cmd+Option+Down / Up open the next or previous task that needs the user, from anywhere including the composer
+ * and canvases. They match physical keys (KeyboardEvent.code), since Option changes the typed character on macOS.
+ * Cmd+Shift+H stays with Safari web apps (home page). Cmd+Shift+[ / ] stay with kandev's panel tab cycling.
  */
 import { useEffect, useRef } from "react";
 import { useAppStoreApi } from "@/components/state-provider";
 import { useRouter } from "@/lib/routing/client-router";
 import type { KeyboardShortcut } from "@/lib/keyboard/constants";
+import { useShortcutTargets } from "@/lib/keyboard/shortcut-targets";
 import { getLocalStorage } from "@/lib/local-storage";
 import { linkToTask } from "@/lib/links";
 import { fetchNowTasks } from "@/lib/now/now-api";
@@ -66,6 +67,7 @@ export function stepNeedsYou(
 export function usePersonalShortcuts() {
   const router = useRouter();
   const appStore = useAppStoreApi();
+  const targets = useShortcutTargets();
   const seq = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -88,7 +90,6 @@ export function usePersonalShortcuts() {
         () => {},
       );
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [router, appStore]);
+    return targets.listen("keydown", onKey, true);
+  }, [router, appStore, targets]);
 }

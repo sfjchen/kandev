@@ -13,7 +13,8 @@ import { SHORTCUTS } from "@/lib/keyboard/constants";
 import { PERSONAL_SHORTCUTS as PERSONAL } from "@/hooks/use-personal-shortcuts";
 import { coreShortcutEntries, resolveShortcutEntry } from "@/lib/keyboard/plugin-shortcuts";
 import { isUnboundShortcut } from "@/lib/keyboard/shortcut-overrides";
-import { formatShortcut, isEditableKeydownTarget } from "@/lib/keyboard/utils";
+import { useShortcutTargets } from "@/lib/keyboard/shortcut-targets";
+import { formatShortcut, getKeydownElement, isEditableKeydownTarget } from "@/lib/keyboard/utils";
 import { KEYBOARD_SHORTCUTS_SETTINGS_HREF } from "@/lib/settings-discovery/catalog/preferences";
 
 /**
@@ -22,12 +23,13 @@ import { KEYBOARD_SHORTCUTS_SETTINGS_HREF } from "@/lib/settings-discovery/catal
 export function ShortcutSheet() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const targets = useShortcutTargets();
   const overrides = useAppStore((s) => s.userSettings.keyboardShortcuts);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       const mod = e.metaKey || e.ctrlKey;
-      const inCode = e.target instanceof Element && e.target.closest(".monaco-editor, .cm-editor");
+      const inCode = getKeydownElement(e)?.closest(".monaco-editor, .cm-editor");
       const slash = e.code === "Slash" || e.key === "/";
       const cmdSlash = mod && slash && !e.shiftKey && !e.altKey && !inCode;
       const plain = e.key === "?" && !mod && !e.altKey && !isEditableKeydownTarget(e);
@@ -35,9 +37,8 @@ export function ShortcutSheet() {
       e.preventDefault();
       setOpen((v) => !v);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+    return targets.listen("keydown", onKey);
+  }, [targets]);
   const rows: { id: string; label: string; keys: string }[] = [
     ...coreShortcutEntries(t)
       .map((e) => ({ id: e.id, label: e.label, sc: resolveShortcutEntry(e, overrides) }))
