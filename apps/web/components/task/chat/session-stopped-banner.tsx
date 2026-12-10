@@ -449,7 +449,7 @@ function StoppedSessionRecoveryControls({
           : "idle"
       }
       onCheckWorkspaceRecoveryStatus={() => void props.actions.checkWorkspaceRecoveryStatus()}
-      trailingActions={stuckTaskArchive(props.taskId, props.actions)}
+      trailingActions={stuckTaskArchive(props, props.actions)}
     />
   );
 }
