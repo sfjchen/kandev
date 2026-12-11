@@ -110,6 +110,8 @@ type RowProps = {
   /** Opens the reply box on the next row that needs the user, or closes this one when none is left. */
   onReplyNext: () => void;
   onFocus: () => void;
+  /** Shows the task in the peek; a plain click on the title peeks, a modified click opens the task. */
+  onPeek: () => void;
 };
 
 /** Grows row buttons to a 44px target on touch screens. */
@@ -120,7 +122,7 @@ const TAP = "[@media(pointer:coarse)]:size-11";
  * screens Enter adds a line and the button sends. Cmd/Ctrl+Enter sends and moves on to the next row that
  * needs the user. Escape closes. 16px text avoids iOS focus zoom.
  */
-function ReplyBox({
+export function ReplyBox({
   onReply,
   onClose,
   onNext,
@@ -397,6 +399,11 @@ export function NowRow(props: RowProps) {
         <TaskLink
           taskId={item.task.id}
           onFocus={onFocus}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+            e.preventDefault();
+            props.onPeek();
+          }}
           className="flex min-w-0 flex-1 items-start gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <Icon

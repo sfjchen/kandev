@@ -1,15 +1,16 @@
 /**
  * 1 decision card on the Now screen: an agent's pending question laid out like a decision page, with the agent's
  * pick marked and pre-selected, each option's pros and cons, and 1 button that sends the pick. A sent pick waits 5 s
- * with Undo before it leaves, so a slip costs nothing. When focused, 1-9 pick an option, Enter sends, s skips, u
- * undoes and o opens the task.
+ * with Undo before it leaves, so a slip costs nothing. The focused card shows every option; the others stay compact.
+ * When focused, 1-9 pick an option, Enter sends, s skips, u undoes, Space peeks and o opens the task.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   IconArrowBackUp,
   IconCheck,
-  IconExternalLink,
+  IconChevronDown,
+  IconLayoutSidebarRightExpand,
   IconLoader2,
   IconMessageQuestion,
   IconPlayerSkipForward,
@@ -56,6 +57,11 @@ type CardProps = {
   onSent: () => void;
   onFocus: () => void;
   onOpen: () => void;
+  /** Shows the card's task in the peek (the side column, or a sheet on narrow screens). */
+  onPeek: () => void;
+  /** The expanded card shows every option; the others stay compact. */
+  expanded: boolean;
+  onExpand: () => void;
 };
 
 /**
@@ -225,6 +231,7 @@ function useCardKeys(
     undo: () => void;
     skip: () => void;
     open: () => void;
+    peek: () => void;
   },
   picks: Picks,
 ) {
@@ -244,6 +251,7 @@ function useCardKeys(
         Enter: acts.commit,
         u: acts.undo,
         s: acts.skip,
+        " ": acts.peek,
         o: acts.open,
       };
       const act = /^[1-9]$/.test(e.key) ? () => acts.pickNth(qi, Number(e.key) - 1) : keys[e.key];
@@ -351,10 +359,132 @@ function CardHeader({ d, repoName, now }: { d: Decision; repoName: string | null
 }
 
 /**
+ * Renders a card's idle body. Expanded (the focused card): the context, every question with its option grid, and
+ * the actions. Compact (the rest): the question in 2 lines and the agent's pick with its first pro, 1 click from
+ * sending, so a queue of cards reads at a glance.
+ */
+function CardBody(p: {
+  d: Decision;
+  expanded: boolean;
+  picks: Picks;
+  ready: boolean;
+  setPicks: React.Dispatch<React.SetStateAction<Picks>>;
+  onCommit: () => void;
+  onSkip: () => void;
+  onExpand: () => void;
+  onPeek: () => void;
+}) {
+  const { t } = useTranslation("now");
+  const { d, setPicks } = p;
+  const actions = (
+    <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <Button onClick={p.onCommit} disabled={!p.ready} className="min-h-9">
+        <IconCheck /> {t("sendPick")}{" "}
+        <kbd className="hidden font-mono text-[11px] opacity-70 sm:inline">↵</kbd>
+      </Button>
+      {!p.expanded && (
+        <Button variant="ghost" onClick={p.onExpand}>
+          <IconChevronDown />{" "}
+          {t("options", { count: d.questions.reduce((n, q) => n + q.question.options.length, 0) })}
+        </Button>
+      )}
+      <Button variant="ghost" onClick={p.onSkip} title={t("skipHint")}>
+        <IconPlayerSkipForward /> {t("skip")}
+      </Button>
+      <Button variant="ghost" onClick={p.onPeek} className="ml-auto" title={t("peekHint")}>
+        <IconLayoutSidebarRightExpand /> {t("peek")}
+      </Button>
+    </div>
+  );
+  if (!p.expanded)
+    return (
+      <>
+        <p className="mt-2 line-clamp-2 text-sm">
+          {plainText(d.questions[0]?.question.prompt ?? "")}
+        </p>
+        <PickLine d={d} picks={p.picks} />
+        {actions}
+      </>
+    );
+  return (
+    <>
+      {d.context && (
+        <div className="mt-2 line-clamp-4 text-[13px] text-muted-foreground">
+          <ClarificationMarkdown variant="context">{d.context}</ClarificationMarkdown>
+        </div>
+      )}
+      <div className="mt-3 space-y-4">
+        {d.questions.map((dq) => (
+          <QuestionBlock
+            key={dq.question.id}
+            dq={dq}
+            multi={d.questions.length > 1}
+            pick={p.picks[dq.question.id]}
+            onPick={(pk) => setPicks((cur) => ({ ...cur, [dq.question.id]: pk }))}
+          />
+        ))}
+      </div>
+      {actions}
+    </>
+  );
+}
+
+/**
+ * Renders the compact card's pick line: the agent's pick per question with its first pro and first con, or a note
+ * that the agent named none.
+ */
+function PickLine({ d, picks }: { d: Decision; picks: Picks }) {
+  const { t } = useTranslation("now");
+  return (
+    <ul className="mt-2 space-y-1">
+      {d.questions.map(({ question: q }) => {
+        const opt = q.options.find((o) => o.option_id === picks[q.id]?.option);
+        const pts = optionPoints(opt?.description ?? "");
+        return (
+          <li key={q.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs">
+            {opt ? (
+              <>
+                <span className="shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
+                  {t("agentPick")}
+                </span>
+                <span className="font-medium">{cleanLabel(opt.label)}</span>
+                {pts.pros[0] && (
+                  <span className="min-w-0 truncate text-success">+ {pts.pros[0]}</span>
+                )}
+                {pts.cons[0] && (
+                  <span className="min-w-0 truncate text-warning">− {pts.cons[0]}</span>
+                )}
+                {!pts.pros[0] && !pts.cons[0] && pts.notes[0] && (
+                  <span className="min-w-0 truncate text-muted-foreground">{pts.notes[0]}</span>
+                )}
+              </>
+            ) : (
+              <span className="text-muted-foreground">
+                {t("noPick", { count: q.options.length })}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Strips Markdown marks from a prompt for the 2-line compact view.
+ */
+function plainText(md: string): string {
+  return md
+    .replace(/\*\*|__|`|^#+\s*/gm, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * Renders the decision card.
  */
 export function DecisionCard(props: CardProps) {
-  const { t } = useTranslation("now");
   const { decision: d, focused, onFocus } = props;
   const cyc = useSendCycle(d, props.onSend, props.onSent);
   const { setPicks, commit, undo, setPhase } = cyc;
@@ -374,8 +504,8 @@ export function DecisionCard(props: CardProps) {
     [d, setPicks, idle],
   );
   const acts = useMemo(
-    () => ({ pickNth, commit, undo, skip, open: props.onOpen }),
-    [pickNth, commit, undo, skip, props.onOpen],
+    () => ({ pickNth, commit, undo, skip, open: props.onOpen, peek: props.onPeek }),
+    [pickNth, commit, undo, skip, props.onOpen, props.onPeek],
   );
   useCardKeys(focused && cyc.phase !== "sending", d, acts, cyc.picks);
   const ref = useRef<HTMLLIElement>(null);
@@ -416,41 +546,17 @@ export function DecisionCard(props: CardProps) {
           />
         </div>
       ) : (
-        <>
-          {d.context && (
-            <div className="mt-2 line-clamp-4 text-[13px] text-muted-foreground">
-              <ClarificationMarkdown variant="context">{d.context}</ClarificationMarkdown>
-            </div>
-          )}
-          <div className="mt-3 space-y-4">
-            {d.questions.map((dq) => (
-              <QuestionBlock
-                key={dq.question.id}
-                dq={dq}
-                multi={d.questions.length > 1}
-                pick={cyc.picks[dq.question.id]}
-                onPick={(p) => setPicks((cur) => ({ ...cur, [dq.question.id]: p }))}
-              />
-            ))}
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button onClick={commit} disabled={!cyc.ready} className="min-h-9">
-              <IconCheck /> {t("sendPick")}{" "}
-              <kbd className="hidden font-mono text-[11px] opacity-70 sm:inline">↵</kbd>
-            </Button>
-            <Button variant="ghost" onClick={skip} title={t("skipHint")}>
-              <IconPlayerSkipForward /> {t("skip")}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={props.onOpen}
-              className="ml-auto"
-              title={t("openHint")}
-            >
-              <IconExternalLink /> {t("open")}
-            </Button>
-          </div>
-        </>
+        <CardBody
+          d={d}
+          expanded={props.expanded}
+          picks={cyc.picks}
+          ready={cyc.ready}
+          setPicks={setPicks}
+          onCommit={commit}
+          onSkip={skip}
+          onExpand={props.onExpand}
+          onPeek={props.onPeek}
+        />
       )}
     </li>
   );

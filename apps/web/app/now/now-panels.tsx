@@ -15,6 +15,8 @@ import {
 import TaskLink from "@/components/routing/task-link";
 import { ProjectChip } from "./now-row";
 import { Button } from "@kandev/ui/button";
+import { Skeleton } from "@kandev/ui/skeleton";
+import type { StuckJob } from "@/lib/now/pending";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import { decisionNavId, fullyRecommended, type Decision } from "@/lib/now/decide";
 import type { ClarificationAnswer } from "@/lib/types/http";
@@ -87,6 +89,8 @@ type BandProps = {
   shown: Set<string>;
   repoOf: (taskId: string) => string | null;
   focusId: string | null;
+  /** The card that shows every option: the one the user expanded or reached with j/k, else the oldest. */
+  expandedId: string | null;
   now: number;
   onSend: (
     d: Decision,
@@ -94,9 +98,11 @@ type BandProps = {
     late: (a: ClarificationAnswer[]) => Promise<unknown>,
   ) => Promise<void>;
   onSkip: (d: Decision) => Promise<void>;
-  onSent: () => void;
+  onSent: (d: Decision) => void;
   onFocus: (id: string) => void;
   onOpen: (d: Decision) => void;
+  onPeek: (d: Decision) => void;
+  onExpand: (id: string) => void;
 };
 
 /**
@@ -222,9 +228,12 @@ export function DecisionsBand(p: BandProps) {
             acceptAll={acceptAll}
             onSend={(answers, late) => p.onSend(d, answers, late)}
             onSkip={() => p.onSkip(d)}
-            onSent={p.onSent}
+            onSent={() => p.onSent(d)}
             onFocus={() => p.onFocus(decisionNavId(d.pendingId))}
             onOpen={() => p.onOpen(d)}
+            onPeek={() => p.onPeek(d)}
+            onExpand={() => p.onExpand(decisionNavId(d.pendingId))}
+            expanded={p.expandedId === decisionNavId(d.pendingId)}
           />
         ))}
       </ul>
@@ -324,6 +333,7 @@ type BacklogProps = {
   now: number;
   onStart: (item: NowItem) => void;
   onArchive: (item: NowItem) => void;
+  onPeek: (item: NowItem) => void;
 };
 
 /**
@@ -336,17 +346,27 @@ function BacklogRow({
   now,
   onStart,
   onArchive,
+  onPeek,
 }: {
   item: NowItem;
   repo: string | null;
   now: number;
   onStart: () => void;
   onArchive: () => void;
+  onPeek: () => void;
 }) {
   const { t } = useTranslation("now");
   return (
     <li className="group flex items-center gap-2 rounded-md px-3 py-1.5 hover:bg-muted/40">
-      <TaskLink taskId={item.task.id} className="min-w-0 flex-1 truncate text-sm hover:underline">
+      <TaskLink
+        taskId={item.task.id}
+        className="min-w-0 flex-1 truncate text-sm hover:underline"
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+          e.preventDefault();
+          onPeek();
+        }}
+      >
         {item.task.title}
       </TaskLink>
       {repo && <ProjectChip name={repo} />}
@@ -393,6 +413,7 @@ export function BacklogBand(p: BacklogProps) {
             now={p.now}
             onStart={() => p.onStart(i)}
             onArchive={() => p.onArchive(i)}
+            onPeek={() => p.onPeek(i)}
           />
         ))}
       </ul>
@@ -406,5 +427,132 @@ export function BacklogBand(p: BacklogProps) {
         </Button>
       )}
     </section>
+  );
+}
+
+/**
+ * Renders a titled band of rows, or nothing when it is empty.
+ */
+export function Band({
+  id,
+  title,
+  count,
+  tone,
+  action,
+  children,
+}: {
+  id?: string;
+  title: string;
+  count: number;
+  tone?: string;
+  /** A bulk button at the header's right end. */
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  if (count === 0) return null;
+  return (
+    <section id={id} className="scroll-mt-4 space-y-0.5">
+      <h2 className="flex items-center gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className={tone}>{title}</span>
+        <span className="tabular-nums">{count}</span>
+        {action}
+      </h2>
+      <ul className="space-y-0.5">{children}</ul>
+    </section>
+  );
+}
+
+/**
+ * Holds the list's place while the first load runs, so rows land where the eye already is.
+ */
+export function LoadingRows() {
+  const { t } = useTranslation("now");
+  return (
+    <div role="status" aria-label={t("loading")} className="space-y-0.5">
+      {["w-2/5", "w-3/5", "w-1/2", "w-2/3", "w-2/5"].map((w, i) => (
+        <div key={i} className="space-y-2 px-3 py-3">
+          <Skeleton className={cn("h-4 motion-reduce:animate-none", w)} />
+          <Skeleton className="h-3 w-4/5 motion-reduce:animate-none" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Lists the stuck detached jobs (ljob, heavy queue) with why each is stuck.
+ */
+export function JobsBand({ jobs }: { jobs: StuckJob[] }) {
+  const { t } = useTranslation("now");
+  return (
+    <Band title={t("bandJobs")} count={jobs.length} tone="text-warning">
+      {jobs.map((j, i) => (
+        <li
+          key={`${i}:${j.what}`}
+          className="flex flex-wrap items-baseline gap-x-2 rounded-md px-3 py-1.5 text-sm"
+        >
+          <span className="font-medium">{j.what}</span>
+          <span className="text-xs text-muted-foreground">{j.why}</span>
+        </li>
+      ))}
+    </Band>
+  );
+}
+
+/**
+ * Shows the backlog count with the board link, the restore link for dismissed rows, and the keyboard hints.
+ */
+export function Footer({
+  rest,
+  dismissed,
+  onBoard,
+  onRestore,
+}: {
+  rest: number;
+  dismissed: number;
+  onBoard: () => void;
+  onRestore: () => void;
+}) {
+  const { t } = useTranslation("now");
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-3 pt-3 text-xs text-muted-foreground">
+      <span className="flex gap-4">
+        <button
+          type="button"
+          onClick={onBoard}
+          className="hover:text-foreground [@media(pointer:coarse)]:min-h-11"
+        >
+          {t("restLink", { count: rest })}
+        </button>
+        {dismissed > 0 && (
+          <button
+            type="button"
+            onClick={onRestore}
+            className="hover:text-foreground [@media(pointer:coarse)]:min-h-11"
+          >
+            {t("showDismissed", { count: dismissed })}
+          </button>
+        )}
+      </span>
+      <span className="hidden font-mono text-[11px] sm:inline">{t("keysHint")}</span>
+    </footer>
+  );
+}
+
+/**
+ * Renders the button that shows a band's folded rows.
+ */
+export function UnfoldRow({ count, onClick }: { count: number; onClick: () => void }) {
+  const { t } = useTranslation("now");
+  return (
+    <li>
+      <Button
+        variant="ghost"
+        className="w-full justify-start gap-3 px-3 text-muted-foreground"
+        onClick={onClick}
+      >
+        <IconChevronDown /> {t("showMoreReview", { count })}
+      </Button>
+    </li>
   );
 }

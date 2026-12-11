@@ -14,7 +14,7 @@ export const VENDORS_URL = "/api/plugins/kandev-plugin-meters/webhooks/vendors";
 
 const NAMES: Record<string, { name: string; plan: string }> = {
   codex: { name: "Codex", plan: "edu" },
-  agy: { name: "agy", plan: "ai pro" },
+  agy: { name: "agy", plan: "ai pro, share of its 95% cap" },
 };
 
 /**
