@@ -295,14 +295,16 @@ async function postClarification(
   }
 }
 
-function postClarificationBatch(
+/** Answers a pending bundle; the Now screen's decision cards share it with the chat. */
+export function postClarificationBatch(
   pendingId: string,
   answers: ClarificationAnswer[],
 ): Promise<ClarificationRespondResult> {
   return postClarification(pendingId, { answers, rejected: false });
 }
 
-function postClarificationSkip(
+/** Skips a pending bundle with a reason the agent reads. */
+export function postClarificationSkip(
   pendingId: string,
   reason: string,
 ): Promise<ClarificationRespondResult> {
