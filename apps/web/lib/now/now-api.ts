@@ -97,15 +97,22 @@ export async function markTaskDone(task: NowTask): Promise<void> {
 }
 
 /**
- * Starts a Backlog task: moves it to its workflow's start step (the one marked as start, else the step after its
- * current one), whose entry starts the agent.
+ * Returns the step a Start moves a task to: the first step after its current one whose entry starts the agent, or
+ * null when no later step does (then Start would only move the card).
+ */
+export function startStep(steps: WorkflowStep[], currentStepId: string): WorkflowStep | null {
+  const at = steps.findIndex((s) => s.id === currentStepId);
+  const starts = (s: WorkflowStep) =>
+    (s.events?.on_enter ?? []).some((a) => a.type === "auto_start_agent");
+  return steps.slice(at + 1).find(starts) ?? null;
+}
+
+/**
+ * Starts a Backlog task by moving it to the step that starts its agent (see startStep).
  */
 export async function startTask(task: NowTask): Promise<void> {
-  const steps = await workflowSteps(task.workflow_id);
-  const at = steps.findIndex((s) => s.id === task.workflow_step_id);
-  const step =
-    steps.find((s) => s.is_start_step && s.id !== task.workflow_step_id) ?? steps[at + 1];
-  if (!step) throw new Error("This workflow has no step to start in");
+  const step = startStep(await workflowSteps(task.workflow_id), task.workflow_step_id);
+  if (!step) throw new Error("No later step in this workflow starts an agent");
   await moveTask(task, step.id);
 }
 
@@ -138,21 +145,40 @@ export async function sendReply(task: NowTask, content: string): Promise<void> {
   });
 }
 
-type MessagePage = { messages?: Array<{ author_type: string; type: string; content: string }> };
+/** 1 chat message as the Now screen's peek shows it. */
+export type PeekMessage = {
+  id: string;
+  author_type: string;
+  type: string;
+  content: string;
+  created_at: string;
+};
+
+type MessagePage = { messages?: PeekMessage[] };
+
+/**
+ * Reads the conversation part of a session's newest messages (the agent's replies and the user's messages, without
+ * tool calls), oldest first.
+ */
+export async function fetchRecentChat(
+  sessionId: string,
+  signal?: AbortSignal,
+  limit = 60,
+): Promise<PeekMessage[]> {
+  const res = await fetchJson<MessagePage>(
+    `/api/v1/task-sessions/${sessionId}/messages?limit=${limit}&sort=desc`,
+    {
+      init: { signal },
+    },
+  );
+  return (res.messages ?? []).filter((m) => m.type === "message" && m.content.trim()).reverse();
+}
 
 /**
  * Reads the agent's newest chat reply in a session (its final report when the task is in review), or "" when the
  * last 30 messages hold none.
  */
 export async function fetchLastReport(sessionId: string, signal?: AbortSignal): Promise<string> {
-  const res = await fetchJson<MessagePage>(
-    `/api/v1/task-sessions/${sessionId}/messages?limit=30&sort=desc`,
-    {
-      init: { signal },
-    },
-  );
-  const hit = (res.messages ?? []).find(
-    (m) => m.author_type === "agent" && m.type === "message" && m.content.trim(),
-  );
-  return hit?.content ?? "";
+  const chat = await fetchRecentChat(sessionId, signal, 30);
+  return chat.filter((m) => m.author_type === "agent").pop()?.content ?? "";
 }
