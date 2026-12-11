@@ -1,10 +1,17 @@
 /**
  * Keeps the Now screen's task list fresh: polls every 4 s while the page is visible, every 30 s
- * while hidden, refetches on focus, and exposes optimistic Done and Reply actions.
+ * while hidden, refetches on focus, and exposes optimistic Done, Start and Archive actions and Reply.
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "@/components/state-provider";
-import { fetchNowTasks, fetchRepoNames, markTaskDone, sendReply } from "@/lib/now/now-api";
+import {
+  archiveNowTask,
+  fetchNowTasks,
+  fetchRepoNames,
+  markTaskDone,
+  sendReply,
+  startTask,
+} from "@/lib/now/now-api";
 import type { NowTask } from "@/lib/now/now-feed";
 
 const VISIBLE_POLL_MS = 4_000;
@@ -17,6 +24,8 @@ export type NowFeedState = {
   status: "loading" | "ready" | "error";
   refresh: () => void;
   done: (task: NowTask) => Promise<void>;
+  start: (task: NowTask) => Promise<void>;
+  archive: (task: NowTask) => Promise<void>;
   reply: (task: NowTask, text: string) => Promise<void>;
 };
 
@@ -86,12 +95,13 @@ export function useNowFeed(): NowFeedState {
 
   usePolling(load, Boolean(workspaceId));
 
-  const done = useCallback(
-    async (task: NowTask) => {
+  // Hides the task until the call settles, so the row leaves at once, then reloads.
+  const optimistic = useCallback(
+    (act: (task: NowTask) => Promise<void>) => async (task: NowTask) => {
       hidden.current.add(task.id);
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
       try {
-        await markTaskDone(task);
+        await act(task);
       } finally {
         hidden.current.delete(task.id);
         void load();
@@ -99,6 +109,9 @@ export function useNowFeed(): NowFeedState {
     },
     [load],
   );
+  const done = useMemo(() => optimistic(markTaskDone), [optimistic]);
+  const start = useMemo(() => optimistic(startTask), [optimistic]);
+  const archive = useMemo(() => optimistic(archiveNowTask), [optimistic]);
 
   const reply = useCallback(
     async (task: NowTask, text: string) => {
@@ -108,5 +121,15 @@ export function useNowFeed(): NowFeedState {
     [load],
   );
 
-  return { workspaceId, tasks, repos, status, refresh: () => void load(), done, reply };
+  return {
+    workspaceId,
+    tasks,
+    repos,
+    status,
+    refresh: () => void load(),
+    done,
+    start,
+    archive,
+    reply,
+  };
 }

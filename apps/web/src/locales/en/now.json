@@ -11,7 +11,7 @@
   "bandReview": "To review",
   "showMoreReview": "Show {{count}} more",
   "bandRunning": "Running",
-  "restLink": "{{count}} in backlog or done →",
+  "restLink": "{{count}} more on the board →",
   "keysHint": "j/k move · 1-9 pick · ↵ send or open · u undo · s skip · r reply · e done · x dismiss · b board",
   "replyPlaceholder": "Reply…  Enter sends, ⌘Enter sends and opens the next, Esc closes",
   "replyLabel": "Reply to the agent",
@@ -71,5 +71,16 @@
   "acceptAll_one": "Accept {{count}} agent pick",
   "acceptAll_other": "Accept {{count}} agent picks",
   "acceptAllAsk_one": "Send the agent's pick on {{count}} card? It can still be undone for 5 s.",
-  "acceptAllAsk_other": "Send the agent's pick on {{count}} cards? Each can still be undone for 5 s."
+  "acceptAllAsk_other": "Send the agent's pick on {{count}} cards? Each can still be undone for 5 s.",
+  "bandAccounts": "AI accounts",
+  "quotaNext": "next worker",
+  "quotaOut": "out",
+  "bandBacklog": "Backlog",
+  "start": "Start",
+  "startHint": "Start: moves it to Build, which starts its agent",
+  "archive": "Archive",
+  "tileBacklog": "Backlog",
+  "tileBacklogHint": "not started",
+  "startFailed": "Could not start",
+  "archiveFailed": "Could not archive"
 }

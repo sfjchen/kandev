@@ -14,6 +14,10 @@ export type QuotaAccount = {
   stale?: boolean;
   reason?: "expired" | "limited" | "error";
   error?: string;
+  /** A Codex or Antigravity account that cannot take a worker now. */
+  short?: boolean;
+  /** The vendor worker-quota would send the next worker to. */
+  next?: boolean;
 };
 
 export const QUOTA_URL = "/api/plugins/kandev-plugin-meters/webhooks/quota";

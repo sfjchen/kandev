@@ -10,14 +10,12 @@ import { IconChevronDown, IconLayoutKanban } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { Skeleton } from "@kandev/ui/skeleton";
 import { PageShell } from "@/components/page-shell";
-import { useToast } from "@/components/toast-provider";
 import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
 import { useDismissed } from "@/hooks/domains/now/use-dismissed";
-import { useJobs, useQuota } from "@/hooks/domains/now/use-meters";
+import { useJobs, useQuota, useVendorAccounts } from "@/hooks/domains/now/use-meters";
 import { useDecisions } from "@/hooks/domains/now/use-decisions";
 import { useReportGists } from "@/hooks/domains/now/use-report-gists";
-import { useRouter } from "@/lib/routing/client-router";
-import { linkToTask, linkToTaskOverview } from "@/lib/links";
+import { useRowActions } from "@/hooks/domains/now/use-row-actions";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import {
   buildNowFeed,
@@ -26,11 +24,13 @@ import {
   type Dismissed,
   type NowItem,
 } from "@/lib/now/now-feed";
+import type { QuotaAccount } from "@/lib/now/quota";
 import { pendingCounts, pendingLine, type StuckJob } from "@/lib/now/pending";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
 import {
   AllClear,
+  BacklogBand,
   DecisionsBand,
   ReadDoneAll,
   StatTiles,
@@ -268,56 +268,6 @@ function useChips(
 }
 
 /**
- * Wraps the feed's actions with toasts and navigation for the page.
- */
-function useRowActions(feed: ReturnType<typeof useNowFeed>) {
-  const { t } = useTranslation("now");
-  const router = useRouter();
-  const { toast } = useToast();
-  const [replyFor, setReplyFor] = useState<string | null>(null);
-  const openTask = useCallback((id: string) => router.push(linkToTask(id)), [router]);
-  const open = useCallback((item: NowItem) => openTask(item.task.id), [openTask]);
-  const board = useCallback(() => router.push(linkToTaskOverview({ board: true })), [router]);
-  const done = useCallback(
-    (item: NowItem) => {
-      feed.done(item.task).then(
-        () => toast({ title: `Done: ${item.task.title}`, variant: "success" }),
-        (err: unknown) =>
-          toast({ title: "Could not mark done", description: String(err), variant: "error" }),
-      );
-    },
-    [feed, toast],
-  );
-  const reply = useCallback(
-    async (item: NowItem, text: string) => {
-      try {
-        await feed.reply(item.task, text);
-        toast({ title: "Reply sent", variant: "success" });
-      } catch (err) {
-        toast({ title: "Could not send reply", description: String(err), variant: "error" });
-        throw err;
-      }
-    },
-    [feed, toast],
-  );
-  const toggleReply = useCallback(
-    (item: NowItem) => setReplyFor((cur) => (cur === item.task.id ? null : item.task.id)),
-    [],
-  );
-  const doneMany = useCallback(
-    (items: NowItem[]) => {
-      void Promise.allSettled(items.map((i) => feed.done(i.task))).then((rs) => {
-        const failed = rs.filter((r) => r.status === "rejected").length;
-        if (failed) toast({ title: t("doneManyFailed", { count: failed }), variant: "error" });
-        else toast({ title: t("doneMany", { count: items.length }), variant: "success" });
-      });
-    },
-    [feed, toast, t],
-  );
-  return { open, openTask, board, done, doneMany, reply, replyFor, setReplyFor, toggleReply };
-}
-
-/**
  * Lists the stuck detached jobs (ljob, heavy queue) with why each is stuck.
  */
 function JobsBand({ jobs }: { jobs: StuckJob[] }) {
@@ -486,7 +436,7 @@ function useListActions(
 type ViewProps = {
   feed: ReturnType<typeof useNowFeed>;
   now: number;
-  quota: ReturnType<typeof useQuota>;
+  quota: QuotaAccount[];
   jobs: ReturnType<typeof useJobs>;
   dec: ReturnType<typeof useDecisions>;
   dis: ReturnType<typeof useDismissed>;
@@ -511,15 +461,11 @@ type ViewProps = {
 };
 
 /**
- * Renders the dashboard: tiles and project chips, then the main column (decision cards, other needs-you rows,
- * review rows) beside the side column (quota, stuck jobs, running agents), which stacks under it on narrow screens.
+ * Returns the function that renders 1 task row with its actions wired to the view's handlers.
  */
-function NowView(v: ViewProps) {
-  const { t } = useTranslation("now");
-  const { feed, view, dv, acts, now } = v;
-  const repoName = (repoId: string | null | undefined) =>
-    repoId ? (feed.repos.get(repoId) ?? null) : null;
-  const row = (item: NowItem) => (
+function rowRenderer(v: ViewProps, repoName: (repoId: string | null | undefined) => string | null) {
+  const { acts, now } = v;
+  return (item: NowItem) => (
     <NowRow
       key={item.task.id}
       item={item}
@@ -536,6 +482,18 @@ function NowView(v: ViewProps) {
       onFocus={() => v.setFocusId(item.task.id)}
     />
   );
+}
+
+/**
+ * Renders the dashboard: tiles and project chips, then the main column (decision cards, other needs-you rows,
+ * review rows) beside the side column (quota, stuck jobs, running agents), which stacks under it on narrow screens.
+ */
+function NowView(v: ViewProps) {
+  const { t } = useTranslation("now");
+  const { feed, view, dv, acts, now } = v;
+  const repoName = (repoId: string | null | undefined) =>
+    repoId ? (feed.repos.get(repoId) ?? null) : null;
+  const row = rowRenderer(v, repoName);
   return (
     <PageShell
       title={t("title")}
@@ -589,6 +547,13 @@ function NowView(v: ViewProps) {
                 {v.review.map(row)}
                 {v.folded > 0 && <UnfoldRow count={v.folded} onClick={v.unfold} />}
               </Band>
+              <BacklogBand
+                items={view.backlog}
+                repoName={repoName}
+                now={now}
+                onStart={acts.start}
+                onArchive={acts.archive}
+              />
             </div>
             <aside className="flex min-w-0 flex-col gap-5">
               <QuotaStrip accounts={v.quota} now={now} />
@@ -619,7 +584,9 @@ export function NowPageClient() {
   const { t } = useTranslation("now");
   const feed = useNowFeed();
   const now = useNow();
-  const quota = useQuota();
+  const claude = useQuota();
+  const vendors = useVendorAccounts();
+  const quota = useMemo(() => [...(claude ?? []), ...vendors], [claude, vendors]);
   const jobs = useJobs();
   const dec = useDecisions();
   const [decided, bumpDecided] = useDecidedToday();

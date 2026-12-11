@@ -54,6 +54,8 @@ export type NowFeed = {
   needs: NowItem[];
   review: NowItem[];
   running: NowItem[];
+  /** Tasks never started (no session yet), newest first: the queue to start or archive. */
+  backlog: NowItem[];
   restCount: number;
   dismissedCount: number;
 };
@@ -258,6 +260,13 @@ export function classifyTask(task: NowTask): NowItem {
 }
 
 /**
+ * Reports whether a task waits in the backlog: created or to-do, with no agent session yet.
+ */
+function isBacklog(task: NowTask): boolean {
+  return (task.state === "CREATED" || task.state === "TODO") && !task.session_count;
+}
+
+/**
  * Returns the epoch milliseconds of an ISO timestamp, or 0 when it does not parse.
  */
 function ms(iso: string): number {
@@ -275,7 +284,14 @@ export function buildNowFeed(
   repoFilter: string | null = null,
   dismissed: Dismissed = {},
 ): NowFeed {
-  const feed: NowFeed = { needs: [], review: [], running: [], restCount: 0, dismissedCount: 0 };
+  const feed: NowFeed = {
+    needs: [],
+    review: [],
+    running: [],
+    backlog: [],
+    restCount: 0,
+    dismissedCount: 0,
+  };
   for (const task of tasks) {
     const item = classifyTask(task);
     if (repoFilter && item.repoId !== repoFilter) continue;
@@ -283,12 +299,14 @@ export function buildNowFeed(
       feed.dismissedCount++;
       continue;
     }
-    if (item.bucket === "rest") feed.restCount++;
-    else feed[item.bucket].push(item);
+    if (item.bucket !== "rest") feed[item.bucket].push(item);
+    else if (isBacklog(task)) feed.backlog.push(item);
+    else feed.restCount++;
   }
   feed.needs.sort((a, b) => ms(a.since) - ms(b.since));
   feed.review.sort((a, b) => Number(b.unread) - Number(a.unread) || ms(b.since) - ms(a.since));
   feed.running.sort((a, b) => ms(a.since) - ms(b.since));
+  feed.backlog.sort((a, b) => ms(b.task.created_at ?? b.since) - ms(a.task.created_at ?? a.since));
   return feed;
 }
 

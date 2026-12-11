@@ -5,7 +5,15 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconChecks, IconCircleCheck } from "@tabler/icons-react";
+import {
+  IconArchive,
+  IconChecks,
+  IconChevronDown,
+  IconCircleCheck,
+  IconPlayerPlay,
+} from "@tabler/icons-react";
+import TaskLink from "@/components/routing/task-link";
+import { ProjectChip } from "./now-row";
 import { Button } from "@kandev/ui/button";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import { decisionNavId, fullyRecommended, type Decision } from "@/lib/now/decide";
@@ -45,10 +53,10 @@ export function StatTiles({ tiles }: { tiles: Tile[] }) {
   const go = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
-    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 sm:gap-2">
       {tiles.map((t) => (
         <button
-          key={t.id}
+          key={t.label}
           type="button"
           onClick={() => go(t.id)}
           className="flex min-h-14 min-w-0 flex-col items-start justify-between rounded-xl border bg-card px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/40 sm:min-h-16 sm:px-3 sm:py-2"
@@ -297,6 +305,106 @@ export function useTiles(
       tone: "text-info",
     },
     { id: "now-running", label: t("tileRunning"), value: String(view.running.length) },
+    {
+      id: "now-backlog",
+      label: t("tileBacklog"),
+      value: String(view.backlog.length),
+      hint: t("tileBacklogHint"),
+    },
     { id: "now-decide", label: t("tileDecided"), value: String(decided), hint: t("tileToday") },
   ];
+}
+
+/** How many backlog tasks show before the rest fold behind 1 button. */
+const BACKLOG_FOLD = 6;
+
+type BacklogProps = {
+  items: NowItem[];
+  repoName: (repoId: string | null) => string | null;
+  now: number;
+  onStart: (item: NowItem) => void;
+  onArchive: (item: NowItem) => void;
+};
+
+/**
+ * Renders 1 backlog row: title, project and age, with Start (moves it into the workflow's start step, which starts
+ * the agent) and Archive.
+ */
+function BacklogRow({
+  item,
+  repo,
+  now,
+  onStart,
+  onArchive,
+}: {
+  item: NowItem;
+  repo: string | null;
+  now: number;
+  onStart: () => void;
+  onArchive: () => void;
+}) {
+  const { t } = useTranslation("now");
+  return (
+    <li className="group flex items-center gap-2 rounded-md px-3 py-1.5 hover:bg-muted/40">
+      <TaskLink taskId={item.task.id} className="min-w-0 flex-1 truncate text-sm hover:underline">
+        {item.task.title}
+      </TaskLink>
+      {repo && <ProjectChip name={repo} />}
+      <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
+        {shortAge(item.task.created_at ?? item.since, now)}
+      </span>
+      <Button size="sm" variant="ghost" onClick={onStart} title={t("startHint")}>
+        <IconPlayerPlay /> <span className="hidden sm:inline">{t("start")}</span>
+      </Button>
+      <Button
+        size="icon-lg"
+        variant="ghost"
+        onClick={onArchive}
+        aria-label={t("archive")}
+        title={t("archive")}
+      >
+        <IconArchive />
+      </Button>
+    </li>
+  );
+}
+
+/**
+ * Renders the Backlog band: tasks never started, newest first, folded to the first 6, each 1 click from starting or
+ * archiving.
+ */
+export function BacklogBand(p: BacklogProps) {
+  const { t } = useTranslation("now");
+  const [open, setOpen] = useState(false);
+  if (p.items.length === 0) return null;
+  const shown = open ? p.items : p.items.slice(0, BACKLOG_FOLD);
+  return (
+    <section id="now-backlog" className="scroll-mt-4 space-y-0.5">
+      <h2 className="flex items-center gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>{t("bandBacklog")}</span>
+        <span className="tabular-nums">{p.items.length}</span>
+      </h2>
+      <ul className="space-y-0.5">
+        {shown.map((i) => (
+          <BacklogRow
+            key={i.task.id}
+            item={i}
+            repo={p.repoName(i.repoId)}
+            now={p.now}
+            onStart={() => p.onStart(i)}
+            onArchive={() => p.onArchive(i)}
+          />
+        ))}
+      </ul>
+      {shown.length < p.items.length && (
+        <Button
+          variant="ghost"
+          className="w-full justify-start gap-3 px-3 text-muted-foreground"
+          onClick={() => setOpen(true)}
+        >
+          <IconChevronDown /> {t("showMoreReview", { count: p.items.length - shown.length })}
+        </Button>
+      )}
+    </section>
+  );
 }

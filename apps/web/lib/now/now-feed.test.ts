@@ -101,10 +101,12 @@ describe("buildNowFeed", () => {
         task_pending_action: "permission",
         repositories: [{ repository_id: "r2" }],
       }),
-      task({ id: "rest", state: "TODO", session_count: 0 }),
+      task({ id: "todo", state: "TODO", session_count: 0 }),
+      task({ id: "done", state: "COMPLETED", session_count: 1 }),
     ];
     const feed = buildNowFeed(tasks);
     expect(feed.needs.map((i) => i.task.id)).toEqual(["old", "other", "new"]);
+    expect(feed.backlog.map((i) => i.task.id)).toEqual(["todo"]);
     expect(feed.restCount).toBe(1);
     expect(buildNowFeed(tasks, "r2").needs.map((i) => i.task.id)).toEqual(["other"]);
     expect(countByRepo(tasks).get("r1")).toEqual({ active: 2, needs: 2 });
