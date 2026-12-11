@@ -72,6 +72,8 @@ export function useNowFeed(): NowFeedState {
   const [status, setStatus] = useState<NowFeedState["status"]>("loading");
   const hidden = useRef<Set<string>>(new Set());
   const inFlight = useRef<AbortController | null>(null);
+  const wsRef = useRef(workspaceId);
+  wsRef.current = workspaceId;
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
@@ -83,7 +85,8 @@ export function useNowFeed(): NowFeedState {
         fetchNowTasks(workspaceId, ctl.signal),
         fetchRepoNames(workspaceId, ctl.signal),
       ]);
-      if (ctl.signal.aborted) return;
+      // A load started for a workspace the user has since left must not replace the new one's rows.
+      if (ctl.signal.aborted || wsRef.current !== workspaceId) return;
       setTasks(ts.filter((t) => !hidden.current.has(t.id)));
       setRepos(rs);
       setStatus("ready");
@@ -98,6 +101,8 @@ export function useNowFeed(): NowFeedState {
   // Hides the task until the call settles, so the row leaves at once, then reloads.
   const optimistic = useCallback(
     (act: (task: NowTask) => Promise<void>) => async (task: NowTask) => {
+      // 1 action per task at a time, so a 2nd one settling cannot unhide a row the 1st still holds.
+      if (hidden.current.has(task.id)) return;
       hidden.current.add(task.id);
       setTasks((prev) => prev.filter((t) => t.id !== task.id));
       try {

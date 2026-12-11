@@ -6,9 +6,8 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconChevronDown, IconLayoutKanban } from "@tabler/icons-react";
+import { IconLayoutKanban } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
-import { Skeleton } from "@kandev/ui/skeleton";
 import { PageShell } from "@/components/page-shell";
 import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
 import { useDismissed } from "@/hooks/domains/now/use-dismissed";
@@ -25,11 +24,16 @@ import {
   type NowItem,
 } from "@/lib/now/now-feed";
 import type { QuotaAccount } from "@/lib/now/quota";
-import { pendingCounts, pendingLine, type StuckJob } from "@/lib/now/pending";
+import { pendingCounts, pendingLine } from "@/lib/now/pending";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
 import {
   AllClear,
+  Band,
+  Footer,
+  JobsBand,
+  LoadingRows,
+  UnfoldRow,
   BacklogBand,
   DecisionsBand,
   ReadDoneAll,
@@ -42,6 +46,8 @@ import {
   type Tile,
 } from "./now-panels";
 import { QuotaStrip } from "./quota-strip";
+import { NowPeek, PeekSheet, useExpanded, usePeekState, useWide } from "./now-peek";
+import { decisionNavId, type Decision } from "@/lib/now/decide";
 
 const FILTER_KEY = "kandev.now.repoFilter";
 /** How many finished tasks show before the rest fold behind 1 button. */
@@ -92,10 +98,12 @@ type KeyActions = {
   dismiss: (item: NowItem) => void;
   toggleReply: (item: NowItem) => void;
   board: () => void;
+  peek: (item: NowItem) => void;
+  expand: (id: string) => void;
 };
 
 /**
- * Binds j/k (or arrows) to move, Enter to open, r to reply, e to mark done, x to dismiss and b for the board.
+ * Binds j/k (or arrows) to move, Enter or Space to peek, o to open, r to reply, e to mark done, x to dismiss and b for the board.
  * Skips typing targets, dialogs, held keys and Enter on links or buttons, which act on their own. A focused decision
  * card binds its own keys, so the row keys skip it.
  */
@@ -108,6 +116,8 @@ function useNowKeys({
   dismiss,
   toggleReply,
   board,
+  peek,
+  expand,
 }: KeyActions) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -124,14 +134,17 @@ function useNowKeys({
       // Moving drops DOM focus too, so Enter cannot press a button on the row left behind.
       const move = (i: number) => {
         (document.activeElement as HTMLElement | null)?.blur();
-        setFocus(Math.min(items.length - 1, Math.max(0, i)));
+        const to = Math.min(items.length - 1, Math.max(0, i));
+        setFocus(to);
+        if (items[to] && !items[to].item) expand(items[to].id);
       };
       const acts: Record<string, () => void> = {
         j: () => move(focus + 1),
         ArrowDown: () => move(focus + 1),
         k: () => move(focus - 1),
         ArrowUp: () => move(focus - 1),
-        Enter: () => cur && open(cur),
+        Enter: () => cur && peek(cur),
+        " ": () => cur && peek(cur),
         o: () => cur && open(cur),
         r: () => cur && toggleReply(cur),
         e: () => cur?.bucket === "review" && done(cur),
@@ -145,7 +158,7 @@ function useNowKeys({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [items, focus, setFocus, open, done, dismiss, toggleReply, board]);
+  }, [items, focus, setFocus, open, done, dismiss, toggleReply, board, peek, expand]);
 }
 
 type Chip = { id: string | null; name: string; active: number; needs: number };
@@ -198,55 +211,6 @@ function FilterChips({
 }
 
 /**
- * Renders a titled band of rows, or nothing when it is empty.
- */
-function Band({
-  id,
-  title,
-  count,
-  tone,
-  action,
-  children,
-}: {
-  id?: string;
-  title: string;
-  count: number;
-  tone?: string;
-  /** A bulk button at the header's right end. */
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  if (count === 0) return null;
-  return (
-    <section id={id} className="scroll-mt-4 space-y-0.5">
-      <h2 className="flex items-center gap-2 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-        <span className={tone}>{title}</span>
-        <span className="tabular-nums">{count}</span>
-        {action}
-      </h2>
-      <ul className="space-y-0.5">{children}</ul>
-    </section>
-  );
-}
-
-/**
- * Holds the list's place while the first load runs, so rows land where the eye already is.
- */
-function LoadingRows() {
-  const { t } = useTranslation("now");
-  return (
-    <div role="status" aria-label={t("loading")} className="space-y-0.5">
-      {["w-2/5", "w-3/5", "w-1/2", "w-2/3", "w-2/5"].map((w, i) => (
-        <div key={i} className="space-y-2 px-3 py-3">
-          <Skeleton className={cn("h-4 motion-reduce:animate-none", w)} />
-          <Skeleton className="h-3 w-4/5 motion-reduce:animate-none" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
  * Builds the project chips: "All" first, then projects with active work, busiest first.
  */
 function useChips(
@@ -268,66 +232,6 @@ function useChips(
 }
 
 /**
- * Lists the stuck detached jobs (ljob, heavy queue) with why each is stuck.
- */
-function JobsBand({ jobs }: { jobs: StuckJob[] }) {
-  const { t } = useTranslation("now");
-  return (
-    <Band title={t("bandJobs")} count={jobs.length} tone="text-warning">
-      {jobs.map((j, i) => (
-        <li
-          key={`${i}:${j.what}`}
-          className="flex flex-wrap items-baseline gap-x-2 rounded-md px-3 py-1.5 text-sm"
-        >
-          <span className="font-medium">{j.what}</span>
-          <span className="text-xs text-muted-foreground">{j.why}</span>
-        </li>
-      ))}
-    </Band>
-  );
-}
-
-/**
- * Shows the backlog count with the board link, the restore link for dismissed rows, and the keyboard hints.
- */
-function Footer({
-  rest,
-  dismissed,
-  onBoard,
-  onRestore,
-}: {
-  rest: number;
-  dismissed: number;
-  onBoard: () => void;
-  onRestore: () => void;
-}) {
-  const { t } = useTranslation("now");
-  return (
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t px-3 pt-3 text-xs text-muted-foreground">
-      <span className="flex gap-4">
-        <button
-          type="button"
-          onClick={onBoard}
-          className="hover:text-foreground [@media(pointer:coarse)]:min-h-11"
-        >
-          {t("restLink", { count: rest })}
-        </button>
-        {dismissed > 0 && (
-          <button
-            type="button"
-            onClick={onRestore}
-            className="hover:text-foreground [@media(pointer:coarse)]:min-h-11"
-          >
-            {t("showDismissed", { count: dismissed })}
-          </button>
-        )}
-      </span>
-      <span className="hidden font-mono text-[11px] sm:inline">{t("keysHint")}</span>
-    </footer>
-  );
-}
-
-/**
  * Limits the review band to its newest rows until the user unfolds it. Returns the rows to show and how many are folded.
  */
 function useReviewFold(all: NowItem[]) {
@@ -346,24 +250,6 @@ function useReviewFold(all: NowItem[]) {
     );
   };
   return { review, folded: all.length - review.length, unfold };
-}
-
-/**
- * Renders the button that shows a band's folded rows.
- */
-function UnfoldRow({ count, onClick }: { count: number; onClick: () => void }) {
-  const { t } = useTranslation("now");
-  return (
-    <li>
-      <Button
-        variant="ghost"
-        className="w-full justify-start gap-3 px-3 text-muted-foreground"
-        onClick={onClick}
-      >
-        <IconChevronDown /> {t("showMoreReview", { count })}
-      </Button>
-    </li>
-  );
 }
 
 /**
@@ -458,6 +344,12 @@ type ViewProps = {
   dismiss: (item: NowItem) => void;
   replyNext: (item: NowItem) => void;
   subtitle: string;
+  wide: boolean;
+  pageRef: React.RefObject<HTMLDivElement | null>;
+  pk: ReturnType<typeof usePeekState>;
+  onSent: (d: Decision) => void;
+  expandedId: string | null;
+  expand: (id: string) => void;
 };
 
 /**
@@ -480,17 +372,121 @@ function rowRenderer(v: ViewProps, repoName: (repoId: string | null | undefined)
       onReply={(text) => acts.reply(item, text)}
       onReplyNext={() => v.replyNext(item)}
       onFocus={() => v.setFocusId(item.task.id)}
+      onPeek={() => v.pk.peek(item.task.id)}
     />
   );
 }
 
 /**
- * Renders the dashboard: tiles and project chips, then the main column (decision cards, other needs-you rows,
- * review rows) beside the side column (quota, stuck jobs, running agents), which stacks under it on narrow screens.
+ * Renders the status column: AI accounts, stuck jobs and running agents.
+ */
+function StatusColumn({ v, row }: { v: ViewProps; row: (item: NowItem) => React.ReactNode }) {
+  const { t } = useTranslation("now");
+  return (
+    <>
+      <QuotaStrip accounts={v.quota} now={v.now} />
+      {v.jobs && v.jobs.stuck.length > 0 && <JobsBand jobs={v.jobs.stuck} />}
+      <Band id="now-running" title={t("bandRunning")} count={v.view.running.length}>
+        {v.view.running.map(row)}
+      </Band>
+    </>
+  );
+}
+
+/**
+ * Collects what the peek looks entries up in.
+ */
+function peekSources(v: ViewProps, repoName: (repoId: string | null | undefined) => string | null) {
+  return {
+    decisions: v.dec.decisions,
+    items: [...v.dv.flat, ...v.view.backlog],
+    tasks: v.feed.tasks,
+    repoName,
+    repoOfTask: v.dv.repoOfTask,
+  };
+}
+
+/**
+ * Collects the row actions the peek offers.
+ */
+function peekActs(v: ViewProps) {
+  return {
+    done: v.acts.done,
+    start: v.acts.start,
+    archive: v.acts.archive,
+    dismiss: v.dismiss,
+    reply: v.acts.reply,
+  };
+}
+
+/**
+ * Renders the queue column: the all-clear note, decision cards, other needs-you rows, review rows and backlog, plus
+ * the status sections when the page is too narrow for a side column.
+ */
+function Queue({
+  v,
+  row,
+  repoName,
+}: {
+  v: ViewProps;
+  row: (item: NowItem) => React.ReactNode;
+  repoName: (repoId: string | null | undefined) => string | null;
+}) {
+  const { t } = useTranslation("now");
+  const { view, dv, acts, now } = v;
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      {dv.cards.length === 0 && dv.needs.length === 0 && <AllClear running={view.running.length} />}
+      <DecisionsBand
+        decisions={v.dec.decisions}
+        shown={dv.shown}
+        repoOf={(id) => repoName(dv.repoOfTask.get(id))}
+        focusId={v.focusedId}
+        now={now}
+        onSend={v.dec.send}
+        onSkip={(d) => v.dec.skip(d, t("skipReason"))}
+        onSent={v.onSent}
+        onFocus={v.setFocusId}
+        onOpen={(d) => acts.openTask(d.taskId)}
+        onPeek={(d) => v.pk.peek(decisionNavId(d.pendingId))}
+        expandedId={v.expandedId}
+        onExpand={v.expand}
+      />
+      <Band id="now-needs" title={t("bandNeeds")} count={dv.needs.length} tone="text-warning">
+        {dv.needs.map(row)}
+      </Band>
+      <Band
+        id="now-review"
+        title={t("bandReview")}
+        count={view.review.length}
+        tone="text-info"
+        action={<ReadDoneAll items={view.review} onDone={acts.doneMany} />}
+      >
+        {v.review.map(row)}
+        {v.folded > 0 && <UnfoldRow count={v.folded} onClick={v.unfold} />}
+      </Band>
+      <BacklogBand
+        items={view.backlog}
+        repoName={repoName}
+        now={now}
+        onStart={acts.start}
+        onArchive={acts.archive}
+        onPeek={(i) => v.pk.peek(i.task.id)}
+      />
+      {!v.wide && <StatusColumn v={v} row={row} />}
+    </div>
+  );
+}
+
+/**
+ * Renders the dashboard: tiles and project chips, then the queue (decision cards, other needs-you rows, review rows,
+ * backlog). A page at least 960px wide gets a sticky side column with the peek of the focused entry over the status
+ * (AI accounts, stuck jobs, running agents); a narrower one (phone, half-screen window) stacks the status under the
+ * queue and opens the peek as a sheet.
  */
 function NowView(v: ViewProps) {
   const { t } = useTranslation("now");
-  const { feed, view, dv, acts, now } = v;
+  const { feed, view, acts, now } = v;
   const repoName = (repoId: string | null | undefined) =>
     repoId ? (feed.repos.get(repoId) ?? null) : null;
   const row = rowRenderer(v, repoName);
@@ -504,7 +500,10 @@ function NowView(v: ViewProps) {
         </Button>
       }
     >
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-2 pb-24 pt-3 sm:px-6 sm:pt-6">
+      <div
+        ref={v.pageRef}
+        className="mx-auto flex w-full max-w-[100rem] flex-col gap-4 px-2 pb-24 pt-3 sm:px-6 sm:pt-6"
+      >
         {/* the topbar drops its subtitle on phones, so the counts repeat here */}
         <p className="px-3 text-sm font-medium sm:hidden">{v.subtitle}</p>
         <StatTiles tiles={v.tiles} />
@@ -512,57 +511,22 @@ function NowView(v: ViewProps) {
         {feed.status === "loading" ? (
           <LoadingRows />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="flex min-w-0 flex-col gap-5">
-              {dv.cards.length === 0 && dv.needs.length === 0 && (
-                <AllClear running={view.running.length} />
-              )}
-              <DecisionsBand
-                decisions={v.dec.decisions}
-                shown={dv.shown}
-                repoOf={(id) => repoName(dv.repoOfTask.get(id))}
-                focusId={v.focusedId}
-                now={now}
-                onSend={v.dec.send}
-                onSkip={(d) => v.dec.skip(d, t("skipReason"))}
-                onSent={v.bumpDecided}
-                onFocus={v.setFocusId}
-                onOpen={(d) => acts.openTask(d.taskId)}
-              />
-              <Band
-                id="now-needs"
-                title={t("bandNeeds")}
-                count={dv.needs.length}
-                tone="text-warning"
-              >
-                {dv.needs.map(row)}
-              </Band>
-              <Band
-                id="now-review"
-                title={t("bandReview")}
-                count={view.review.length}
-                tone="text-info"
-                action={<ReadDoneAll items={view.review} onDone={acts.doneMany} />}
-              >
-                {v.review.map(row)}
-                {v.folded > 0 && <UnfoldRow count={v.folded} onClick={v.unfold} />}
-              </Band>
-              <BacklogBand
-                items={view.backlog}
-                repoName={repoName}
-                now={now}
-                onStart={acts.start}
-                onArchive={acts.archive}
-              />
-            </div>
-            <aside className="flex min-w-0 flex-col gap-5">
-              <QuotaStrip accounts={v.quota} now={now} />
-              {v.jobs && v.jobs.stuck.length > 0 && <JobsBand jobs={v.jobs.stuck} />}
-              <Band id="now-running" title={t("bandRunning")} count={view.running.length}>
-                {view.running.map(row)}
-              </Band>
-            </aside>
-            <div className="lg:col-span-2">
+          <div
+            className={cn("grid gap-6", v.wide && "grid-cols-[minmax(0,1fr)_minmax(24rem,42%)]")}
+          >
+            <Queue v={v} row={row} repoName={repoName} />
+            {v.wide && (
+              <aside className="sticky top-4 flex max-h-[calc(100dvh-7rem)] min-w-0 flex-col gap-5 [&>*]:shrink-0 self-start overflow-y-auto overscroll-contain pr-1">
+                <NowPeek
+                  id={v.pk.peekId}
+                  src={peekSources(v, repoName)}
+                  acts={peekActs(v)}
+                  now={now}
+                />
+                <StatusColumn v={v} row={row} />
+              </aside>
+            )}
+            <div className={cn(v.wide && "col-span-2")}>
               <Footer
                 rest={view.restCount}
                 dismissed={v.all.dismissedCount}
@@ -573,6 +537,14 @@ function NowView(v: ViewProps) {
           </div>
         )}
       </div>
+      <PeekSheet
+        open={v.pk.sheet}
+        onClose={v.pk.close}
+        id={v.pk.peekId}
+        src={peekSources(v, repoName)}
+        acts={peekActs(v)}
+        now={now}
+      />
     </PageShell>
   );
 }
@@ -615,7 +587,30 @@ export function NowPageClient() {
     acts.setReplyFor,
     setFocusId,
   );
-  useNowKeys({ items: dv.nav, focus, setFocus, ...acts, dismiss });
+  const pageRef = useRef<HTMLDivElement>(null);
+  const wide = useWide(pageRef);
+  const pk = usePeekState(focusedId, wide, setFocusId);
+  const { expandedId, expand, setExpanded } = useExpanded(dv.cards, setFocusId);
+  useNowKeys({
+    items: dv.nav,
+    focus,
+    setFocus,
+    ...acts,
+    dismiss,
+    peek: (i) => pk.peek(i.task.id),
+    expand: setExpanded,
+  });
+  const onSent = useCallback(
+    (d: Decision) => {
+      bumpDecided();
+      // Serial deciding: focus moves on to the next entry once a card's answer is out.
+      const at = dv.nav.findIndex((e) => e.id === decisionNavId(d.pendingId));
+      const next = dv.nav[at + 1] ?? dv.nav[at - 1];
+      if (at >= 0 && next) setFocusId(next.id);
+      if (next && !next.item) setExpanded(next.id);
+    },
+    [bumpDecided, dv.nav, setFocusId],
+  );
 
   const subtitle =
     feed.status === "error"
@@ -646,6 +641,12 @@ export function NowPageClient() {
     dismiss,
     replyNext,
     subtitle,
+    wide,
+    pageRef,
+    pk,
+    onSent,
+    expandedId,
+    expand,
   };
   return <NowView {...v} />;
 }
