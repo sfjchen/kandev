@@ -105,5 +105,6 @@
   "noChat": "No messages yet.",
   "olderMessages_one": "{{count}} older message",
   "olderMessages_other": "{{count}} older messages",
-  "statusQuestion": "Asked you a question"
+  "statusQuestion": "Asked you a question",
+  "yourPick": "Your pick"
 }

@@ -126,17 +126,22 @@ export function ReplyBox({
   onReply,
   onClose,
   onNext,
+  autoFocus = true,
 }: {
   onReply: (text: string) => Promise<void>;
   onClose: () => void;
   onNext: () => void;
+  /** Off where the box is always shown (the peek), so it does not take the keys from the queue. */
+  autoFocus?: boolean;
 }) {
   const { t } = useTranslation("now");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
   const coarse = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    if (autoFocus) ref.current?.focus();
+  }, [autoFocus]);
 
   const submit = async (next: boolean) => {
     const body = text.trim();
