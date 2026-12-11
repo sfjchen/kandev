@@ -60,8 +60,10 @@ function usePolling(load: () => Promise<void>, enabled: boolean) {
       dirty = false;
       last = Date.now();
       await load();
-      busy = false;
+      // A restart during the load owns the loop now, including its busy flag and timer.
       if (mine !== gen) return;
+      busy = false;
+      clearTimeout(timer);
       timer = setTimeout(() => void tick(mine), dirty ? soon() : IDLE_POLL_MS);
     };
     const restart = () => {
