@@ -1,8 +1,9 @@
 /**
  * API calls for the Now screen: reads every task with its live summary, the repository names, an agent's last report,
- * and runs the 2 inline actions (send a reply, mark a task done).
+ * and runs the inline actions (send a reply, mark a task done, start or archive a Backlog task).
  */
 import { fetchJson } from "@/lib/api/client";
+import { archiveTask } from "@/lib/api/domains/kanban-api";
 import { queueMessage } from "@/lib/api/domains/queue-api";
 import { generateUUID } from "@/lib/uuid";
 import type { WorkflowStep } from "@/lib/types/http";
@@ -54,13 +55,13 @@ export async function fetchRepoNames(
   return new Map((res.repositories ?? []).map((r) => [r.id, r.name]));
 }
 
-const doneStepCache = new Map<string, string>();
+const stepsCache = new Map<string, WorkflowStep[]>();
 
 /**
- * Finds the workflow's final step, preferring one named "Done", and caches it per workflow.
+ * Reads a workflow's steps in board order, cached per workflow.
  */
-async function doneStepId(workflowId: string): Promise<string> {
-  const hit = doneStepCache.get(workflowId);
+async function workflowSteps(workflowId: string): Promise<WorkflowStep[]> {
+  const hit = stepsCache.get(workflowId);
   if (hit) return hit;
   const res = await fetchJson<{ steps?: WorkflowStep[] } | WorkflowStep[]>(
     `/api/v1/workflows/${workflowId}/workflow/steps`,
@@ -68,17 +69,15 @@ async function doneStepId(workflowId: string): Promise<string> {
   const steps = (Array.isArray(res) ? res : (res.steps ?? []))
     .slice()
     .sort((a, b) => a.position - b.position);
-  const step = steps.find((s) => s.name.trim().toLowerCase() === "done") ?? steps[steps.length - 1];
-  if (!step) throw new Error("This workflow has no steps");
-  doneStepCache.set(workflowId, step.id);
-  return step.id;
+  if (!steps.length) throw new Error("This workflow has no steps");
+  stepsCache.set(workflowId, steps);
+  return steps;
 }
 
 /**
- * Moves a task to its workflow's Done step.
+ * Moves a task to the given step of its workflow.
  */
-export async function markTaskDone(task: NowTask): Promise<void> {
-  const stepId = await doneStepId(task.workflow_id);
+async function moveTask(task: NowTask, stepId: string): Promise<void> {
   await fetchJson(`/api/v1/tasks/${task.id}/move`, {
     init: {
       method: "POST",
@@ -86,6 +85,35 @@ export async function markTaskDone(task: NowTask): Promise<void> {
       body: JSON.stringify({ workflow_id: task.workflow_id, workflow_step_id: stepId }),
     },
   });
+}
+
+/**
+ * Moves a task to its workflow's Done step (the one named "Done", else the last).
+ */
+export async function markTaskDone(task: NowTask): Promise<void> {
+  const steps = await workflowSteps(task.workflow_id);
+  const step = steps.find((s) => s.name.trim().toLowerCase() === "done") ?? steps[steps.length - 1];
+  await moveTask(task, step.id);
+}
+
+/**
+ * Starts a Backlog task: moves it to its workflow's start step (the one marked as start, else the step after its
+ * current one), whose entry starts the agent.
+ */
+export async function startTask(task: NowTask): Promise<void> {
+  const steps = await workflowSteps(task.workflow_id);
+  const at = steps.findIndex((s) => s.id === task.workflow_step_id);
+  const step =
+    steps.find((s) => s.is_start_step && s.id !== task.workflow_step_id) ?? steps[at + 1];
+  if (!step) throw new Error("This workflow has no step to start in");
+  await moveTask(task, step.id);
+}
+
+/**
+ * Archives a task; the board's archive view can bring it back.
+ */
+export async function archiveNowTask(task: NowTask): Promise<void> {
+  await archiveTask(task.id);
 }
 
 /**
