@@ -1,7 +1,7 @@
 /**
  * Supplies the Now screen's decision cards from the Needs-you Inbox slice, which the app shell keeps fresh over
- * the WebSocket, and answers them: a live agent through the clarification endpoint, and a dropped-off agent (or a
- * question that expired meanwhile) as a late answer in its chat. Skipping a dropped-off agent's card dismisses it
+ * the WebSocket, and answers them: a live agent through the clarification endpoint, and a dropped-off agent as a
+ * late answer in its chat. Skipping a dropped-off agent's card dismisses it
  * from the inbox. Each action refreshes the inbox, which drops the card once the server agrees.
  */
 import { useCallback, useMemo } from "react";
@@ -34,8 +34,9 @@ export function useDecisions() {
       try {
         if (!d.detached) {
           const res = await postClarificationBatch(d.pendingId, answers);
-          if (res.state === "ok") return;
-          if (res.state !== "expired") throw new Error("The agent did not take the answer");
+          // Expired means the question closed meanwhile (answered elsewhere or cancelled), so nothing more goes out.
+          if (res.state === "ok" || res.state === "expired") return;
+          throw new Error("The agent did not take the answer");
         }
         await late(answers);
       } finally {

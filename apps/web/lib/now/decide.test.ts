@@ -43,6 +43,11 @@ describe("recommendedOption", () => {
       "o2",
     );
   });
+  it("matches whole labels only", () => {
+    expect(recommendedOption(q("My pick - Node.js", ["Node", "Node.js"]))).toBe("o2");
+    expect(recommendedOption(q("My pick - Maintain it", ["Main", "Other"]))).toBeNull();
+    expect(recommendedOption(q("My pick - Main. It is faster", ["Main", "Other"]))).toBe("o1");
+  });
   it("returns null when no option is named", () => {
     expect(recommendedOption(q("My pick - something else"))).toBeNull();
     expect(recommendedOption(q("Which?"))).toBeNull();
