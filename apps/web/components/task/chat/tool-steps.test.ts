@@ -34,7 +34,10 @@ const TURN = [
     metadata: { status: "completed", normalized: { kind: "subagent_task" } },
   }),
   msg("approve", { type: "tool_edit", metadata: { status: "pending", tool_call_id: "c1" } }),
-  msg("perm", { type: "permission_request", metadata: { tool_call_id: "c1", status: "pending" } }),
+  msg("perm", {
+    type: "permission_request",
+    metadata: { tool_call_id: "c1", status: "pending", request_id: "r1" },
+  }),
   msg("answer", {}),
 ];
 const VIEW = { keep: null, activeTurnId: null };
@@ -92,5 +95,33 @@ describe("filterToolSteps", () => {
     const asking = [msg("context", {}), msg("q", { type: "clarification_request", metadata: {} })];
     const view = { mode: "hide_all" as const, keep: null, activeTurnId: "t1" };
     expect(ids(filterToolSteps(asking, view))).toEqual(["context", "q"]);
+  });
+
+  it("keeps a running subagent whose child waits on approval, and hides calls whose request was answered", () => {
+    const run = [
+      msg("sub", {
+        type: "tool_call",
+        metadata: {
+          status: "in_progress",
+          tool_call_id: "p1",
+          normalized: { kind: "subagent_task" },
+        },
+      }),
+      msg("child", {
+        type: "tool_edit",
+        metadata: { status: "pending", tool_call_id: "c4", parent_tool_call_id: "p1" },
+      }),
+      msg("ask", {
+        type: "permission_request",
+        metadata: { tool_call_id: "c4", status: "pending", request_id: "r2" },
+      }),
+      msg("done", { type: "tool_edit", metadata: { status: "completed", tool_call_id: "c5" } }),
+      msg("old", {
+        type: "permission_request",
+        metadata: { tool_call_id: "c5", status: "expired", request_id: "r3" },
+      }),
+    ];
+    const view = { mode: "hide_all" as const, keep: null, activeTurnId: "t1" };
+    expect(ids(filterToolSteps(run, view))).toEqual(["sub", "child", "ask", "old"]);
   });
 });

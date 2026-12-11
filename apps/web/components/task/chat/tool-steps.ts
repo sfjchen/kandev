@@ -11,16 +11,13 @@ import { useMemo } from "react";
 import { useDockviewStore } from "@/lib/state/dockview-store";
 import { useToolSteps, type ToolSteps } from "@/components/theme/appearance";
 import type { Message, MessageType } from "@/lib/types/http";
-import {
-  isAutomaticPermissionPresentation,
-  permissionPresentationFromMetadata,
-} from "@/lib/permissions/presentation";
 import { normalizeToolCallStatus } from "@/lib/utils/tool-call-status";
+import { parsePermission } from "./messages/use-permission-handlers";
 import { isContextCompactionMessage, isRichOutputMessage, isSubagentMessage } from "./types";
 
 export type ToolStepsView = { mode: ToolSteps; keep: string | null; activeTurnId: string | null };
 
-type StepMetadata = { status?: string; tool_call_id?: string; permission_presentation?: unknown };
+type StepMetadata = { status?: string; tool_call_id?: string; parent_tool_call_id?: string };
 
 const STEP_TYPES: ReadonlySet<MessageType> = new Set([
   "thinking",
@@ -30,8 +27,6 @@ const STEP_TYPES: ReadonlySet<MessageType> = new Set([
   "tool_execute",
   "tool_search",
 ]);
-
-const RESOLVED_PERMISSION: ReadonlySet<string> = new Set(["approved", "denied", "cancelled"]);
 
 /**
  * Reports whether a message is the agent's prose rather than a step or a system message.
@@ -57,14 +52,24 @@ function hidesStep(m: Message, mode: ToolSteps, awaiting: ReadonlySet<string>): 
 }
 
 /**
- * Returns the tool call id a permission request still waits on a person to answer, or none.
+ * Returns the tool calls waiting on a person's approval, judged by each call's newest permission request, plus the
+ * subagent runs holding them, since a hidden subagent would hide its child's approval controls.
  */
-function awaitedToolCallId(m: Message): string[] {
-  const meta = m.metadata as StepMetadata | undefined;
-  if (m.type !== "permission_request" || !meta?.tool_call_id) return [];
-  if (RESOLVED_PERMISSION.has(meta.status ?? "")) return [];
-  if (isAutomaticPermissionPresentation(permissionPresentationFromMetadata(meta))) return [];
-  return [meta.tool_call_id];
+function awaitedToolCallIds(sessionMessages: Message[]): Set<string> {
+  const latest = new Map<string, Message>();
+  for (const m of sessionMessages) {
+    const id = (m.metadata as StepMetadata | undefined)?.tool_call_id;
+    if (m.type === "permission_request" && id) latest.set(id, m);
+  }
+  const ids = new Set(
+    [...latest].filter(([, m]) => parsePermission(m).isPermissionPending).map(([id]) => id),
+  );
+  for (const m of [...sessionMessages].reverse()) {
+    const meta = m.metadata as StepMetadata | undefined;
+    if (meta?.tool_call_id && meta.parent_tool_call_id && ids.has(meta.tool_call_id))
+      ids.add(meta.parent_tool_call_id);
+  }
+  return ids;
 }
 
 /**
@@ -77,7 +82,7 @@ export function filterToolSteps(
   sessionMessages: Message[] = messages,
 ): Message[] {
   if (mode === "all") return messages;
-  const awaiting = new Set(sessionMessages.flatMap(awaitedToolCallId));
+  const awaiting = awaitedToolCallIds(sessionMessages);
   const hidden = new Set(
     messages.filter((m) => m.id !== keep && hidesStep(m, mode, awaiting)).map((m) => m.id),
   );
