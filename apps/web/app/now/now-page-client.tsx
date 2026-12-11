@@ -36,6 +36,7 @@ import {
   UnfoldRow,
   BacklogBand,
   DecisionsBand,
+  GridAll,
   ReadDoneAll,
   StatTiles,
   uncovered,
@@ -368,6 +369,7 @@ function rowRenderer(v: ViewProps, repoName: (repoId: string | null | undefined)
       onReplyNext={() => v.replyNext(item)}
       onFocus={() => v.setFocusId(item.task.id)}
       onPeek={() => v.pk.peek(item.task.id)}
+      onGrid={() => v.acts.grid([item.task.id])}
     />
   );
 }
@@ -381,7 +383,12 @@ function StatusColumn({ v, row }: { v: ViewProps; row: (item: NowItem) => React.
     <>
       <QuotaStrip accounts={v.quota} now={v.now} />
       {v.jobs && v.jobs.stuck.length > 0 && <JobsBand jobs={v.jobs.stuck} />}
-      <Band id="now-running" title={t("bandRunning")} count={v.view.running.length}>
+      <Band
+        id="now-running"
+        title={t("bandRunning")}
+        count={v.view.running.length}
+        action={<GridAll items={v.view.running} onOpen={v.acts.grid} />}
+      >
         {v.view.running.map(row)}
       </Band>
     </>
@@ -447,7 +454,13 @@ function Queue({
         expandedId={v.expandedId}
         onExpand={v.expand}
       />
-      <Band id="now-needs" title={t("bandNeeds")} count={dv.needs.length} tone="text-warning">
+      <Band
+        id="now-needs"
+        title={t("bandNeeds")}
+        count={dv.needs.length}
+        tone="text-warning"
+        action={<GridAll items={dv.needs} onOpen={v.acts.grid} />}
+      >
         {dv.needs.map(row)}
       </Band>
       <Band

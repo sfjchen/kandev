@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "연결이 끊겼습니다. 다시 확인하는 중입니다.",
   "commandWaitCheckBeforeSending_one": "명령 하나가 아직 실행 중일 수 있습니다. 메시지를 보내기 전에 확인하세요.",
   "commandWaitCheckBeforeSending_other": "명령 {{count}}개가 아직 실행 중일 수 있습니다. 메시지를 보내기 전에 확인하세요.",
-  "commandWaitLastSeen": "마지막 확인 {{duration}} 전"
+  "commandWaitLastSeen": "마지막 확인 {{duration}} 전",
+  "openInGrid": "그리드에서 열기",
+  "openTasksInGrid_one": "작업 {{count}}개를 그리드에서 열기",
+  "openTasksInGrid_other": "작업 {{count}}개를 그리드에서 열기"
 }

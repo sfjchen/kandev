@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "Ligação perdida. A verificar novamente.",
   "commandWaitCheckBeforeSending_one": "Um comando poderá ainda estar em execução. Verifique-o antes de enviar uma mensagem.",
   "commandWaitCheckBeforeSending_other": "{{count}} comandos poderão ainda estar em execução. Verifique-os antes de enviar uma mensagem.",
-  "commandWaitLastSeen": "Visto pela última vez há {{duration}}"
+  "commandWaitLastSeen": "Visto pela última vez há {{duration}}",
+  "openInGrid": "Abrir na grelha",
+  "openTasksInGrid_one": "Abrir {{count}} tarefa na grelha",
+  "openTasksInGrid_other": "Abrir {{count}} tarefas na grelha"
 }

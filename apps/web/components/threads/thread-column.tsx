@@ -27,6 +27,7 @@ import {
   MobileThreadColumnHeader,
   type MobileThreadNavigation,
 } from "./mobile-thread-column-header";
+import type { ThreadPaneBindings } from "./thread-pane-controls";
 
 export function resolveThreadStatus(thread: ActiveThread): ThreadStatus {
   return resolveThreadColumnStatus({
@@ -239,6 +240,8 @@ type ThreadColumnProps = {
   isMotionVisible?: boolean;
   requestedSessionId?: string | null;
   onColumnRef?: (taskId: string, element: HTMLElement | null) => void;
+  /** Desktop pane controls: drag handle, zoom and remove. */
+  pane?: ThreadPaneBindings;
   onInvalidRequestedSession?: (taskId: string, sessionId: string) => void;
   onOpenTask: (taskId: string) => void;
 };
@@ -247,13 +250,15 @@ function useRegisteredColumnRef(
   taskId: string,
   focusRef: RefObject<HTMLElement | null>,
   onColumnRef: ThreadColumnProps["onColumnRef"],
+  setPaneRef: ThreadPaneBindings["setNodeRef"] | undefined,
 ) {
   return useCallback(
     (element: HTMLElement | null) => {
       focusRef.current = element;
       onColumnRef?.(taskId, element);
+      setPaneRef?.(element);
     },
-    [focusRef, onColumnRef, taskId],
+    [focusRef, onColumnRef, taskId, setPaneRef],
   );
 }
 
@@ -266,7 +271,9 @@ function ThreadColumnHeader({
   onOpenTask,
   mobileNavigation,
   isMotionVisible,
+  pane,
 }: {
+  pane?: ThreadPaneBindings;
   thread: ActiveThread;
   status: ThreadStatus;
   sessions: readonly TaskSession[];
@@ -295,6 +302,7 @@ function ThreadColumnHeader({
   return (
     <header className="flex flex-col gap-1 border-b px-3 py-2" onContextMenu={onContextMenu}>
       <div className="flex items-start gap-2">
+        {pane?.handle}
         <ThreadSessionStatusIcon
           status={status}
           label={t(status.labelKey)}
@@ -305,6 +313,7 @@ function ThreadColumnHeader({
           {thread.title}
         </p>
         <div className="flex shrink-0 items-center gap-2">
+          {pane?.actions}
           <Button
             variant="ghost"
             size="icon"
@@ -426,6 +435,18 @@ function useThreadBodyDisclosure(
   };
 }
 
+/**
+ * Returns the section attributes a desktop pane adds: drag styling and keyboard focusability.
+ */
+function paneSectionProps(pane: ThreadPaneBindings | undefined) {
+  if (!pane) return { tabIndex: -1 };
+  return {
+    tabIndex: -1,
+    style: pane.style,
+    "data-dragging": pane.isDragging ? "true" : undefined,
+  };
+}
+
 export function ThreadColumn({
   thread,
   autoHideComposer = false,
@@ -437,6 +458,7 @@ export function ThreadColumn({
   isMotionVisible = true,
   requestedSessionId = null,
   onColumnRef,
+  pane,
   onInvalidRequestedSession,
   onOpenTask,
 }: ThreadColumnProps) {
@@ -481,7 +503,8 @@ export function ThreadColumn({
     isDetailActive ? selectedSessionId : null,
     focusRef,
   );
-  const setColumnRef = useRegisteredColumnRef(thread.taskId, focusRef, onColumnRef);
+  const setPaneRef = pane?.setNodeRef;
+  const setColumnRef = useRegisteredColumnRef(thread.taskId, focusRef, onColumnRef, setPaneRef);
   const { bodyRef, value: disclosureContext } = useThreadBodyDisclosure(composer.disclosure);
 
   return (
@@ -492,8 +515,9 @@ export function ThreadColumn({
         data-thread-column-id={thread.taskId}
         data-testid={`thread-column-${thread.taskId}`}
         data-focused={isFocused ? "true" : undefined}
+        {...paneSectionProps(pane)}
         aria-label={t("threads:columnLabel", { title: thread.title })}
-        className="flex h-full min-h-0 min-w-0 w-full shrink-0 snap-start flex-col overflow-hidden bg-card focus-within:ring-2 focus-within:ring-ring data-[focused=true]:outline data-[focused=true]:outline-2 data-[focused=true]:outline-offset-[-2px] data-[focused=true]:outline-primary md:w-auto md:min-w-[360px] md:flex-1 md:shrink md:rounded-lg md:border md:data-[focused=true]:outline-offset-2"
+        className="flex h-full min-h-0 min-w-0 w-full shrink-0 snap-start flex-col overflow-hidden bg-card focus-within:ring-2 focus-within:ring-ring data-[focused=true]:outline data-[focused=true]:outline-2 data-[focused=true]:outline-offset-[-2px] data-[focused=true]:outline-primary md:w-auto md:min-w-[360px] md:flex-1 md:shrink md:rounded-lg md:border md:data-[focused=true]:outline-offset-2 data-[dragging=true]:shadow-lg data-[dragging=true]:ring-2 data-[dragging=true]:ring-primary/60"
       >
         <ThreadColumnHeader
           isMotionVisible={isMotionVisible}
@@ -504,6 +528,7 @@ export function ThreadColumn({
           selectedSessionId={selectedSessionId}
           onSelectSession={handleSelectSession}
           onOpenTask={onOpenTask}
+          pane={pane}
         />
         <ThreadColumnBody
           bodyRef={bodyRef}

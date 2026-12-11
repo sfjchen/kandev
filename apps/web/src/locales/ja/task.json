@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "接続が切れました。再確認しています。",
   "commandWaitCheckBeforeSending_one": "コマンドがまだ実行中の可能性があります。メッセージを送信する前に確認してください。",
   "commandWaitCheckBeforeSending_other": "{{count}} 件のコマンドがまだ実行中の可能性があります。メッセージを送信する前に確認してください。",
-  "commandWaitLastSeen": "最終確認は {{duration}} 前"
+  "commandWaitLastSeen": "最終確認は {{duration}} 前",
+  "openInGrid": "グリッドで開く",
+  "openTasksInGrid_one": "{{count}} 件のタスクをグリッドで開く",
+  "openTasksInGrid_other": "{{count}} 件のタスクをグリッドで開く"
 }

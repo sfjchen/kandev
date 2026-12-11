@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "連接已斷開。正在重新檢查。",
   "commandWaitCheckBeforeSending_one": "有一條命令可能仍在執行，請在傳送訊息前檢查。",
   "commandWaitCheckBeforeSending_other": "有 {{count}} 條命令可能仍在執行，請在傳送訊息前檢查。",
-  "commandWaitLastSeen": "上次確認於 {{duration}}前"
+  "commandWaitLastSeen": "上次確認於 {{duration}}前",
+  "openInGrid": "在網格中開啟",
+  "openTasksInGrid_one": "在網格中開啟 {{count}} 個任務",
+  "openTasksInGrid_other": "在網格中開啟 {{count}} 個任務"
 }

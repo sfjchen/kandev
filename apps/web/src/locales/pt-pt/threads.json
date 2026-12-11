@@ -152,5 +152,20 @@
   "statusWorking": "A trabalhar",
   "subagentCount_one": "{{count}} subagente",
   "subagentCount_other": "{{count}} subagentes",
-  "title": "Tópicos"
+  "title": "Tópicos",
+  "gridView": "Grelha",
+  "resizeColumns": "Redimensionar colunas",
+  "resizeRows": "Redimensionar linhas",
+  "resizeHint": "Arraste ou use as setas para redimensionar. Faça duplo clique para igualar.",
+  "paneZoom": "Ampliar conversa",
+  "paneRestore": "Restaurar grelha",
+  "paneRemove": "Remover da grelha",
+  "paneDrag": "Mover conversa {{index}}",
+  "paneDragHint": "Arraste para reordenar. Ctrl+Alt+{{index}} foca esta conversa e Ctrl+Alt+setas move entre conversas.",
+  "addChat": "Adicionar conversa",
+  "addChatHint": "Adicionar ou remover conversas da grelha",
+  "addChatSearch": "Pesquisar conversas...",
+  "addChatEmpty": "Nenhuma conversa corresponde.",
+  "paneZoomHint": "Ampliar conversa (Ctrl+Alt+Enter)",
+  "paneRestoreHint": "Restaurar grelha (Ctrl+Alt+Enter)"
 }

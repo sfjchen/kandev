@@ -169,13 +169,15 @@ without changing which tasks or sessions they are following.
 #### Acceptance criteria
 
 - **AC-UI-THREADS-DECK-004.1:** Columns shall use the existing full-height,
-  horizontally scrolling arrangement. Grid shall use two equal-height rows
-  at the same minimum readable tile width, with horizontal scrolling for
-  additional tasks and independent vertical transcript scrolling in each tile.
-- **AC-UI-THREADS-DECK-004.2:** Grid shall place the stable task sequence from
-  top to bottom within each visual column, then proceed to the next column.
-  An odd final task shall occupy the upper tile without duplication. A single
-  admitted task shall fill the available height in either selected layout.
+  horizontally scrolling arrangement. Grid shall tile automatically by task
+  count and board size: one task fills the board, two sit side by side, three
+  or four form two rows of two, and more form near-square tiles no narrower
+  than 360 CSS pixels or shorter than 300 CSS pixels, scrolling horizontally
+  only past that floor. Each tile scrolls its transcript independently.
+- **AC-UI-THREADS-DECK-004.2:** When every tile fits, Grid shall place the
+  stable task sequence left to right, then top to bottom, and the last tile of
+  a short final row shall span the remaining cells. When the grid scrolls
+  horizontally it shall place tasks top to bottom within each visual column.
 - **AC-UI-THREADS-DECK-004.3:** Changing layout shall retain the admitted task
   set, stable order, selected session per task, and existing reply drafts. It
   shall keep the last interacted surviving task visible, falling back to the
@@ -197,8 +199,7 @@ without changing which tasks or sessions they are following.
   explain that Grid needs more height. Increasing the available height shall
   restore Grid without changing the saved preference or task selection.
 - **AC-UI-THREADS-DECK-004.8:** Both layouts shall retain the existing Open
-  task, task-action, and session-selection controls. Layout selection shall not
-  add an in-place enlargement mode or change Open task navigation.
+  task, task-action, and session-selection controls, and Open task navigation.
 
 ### REQ-UI-THREADS-DECK-005: Composer disclosure
 
@@ -269,6 +270,30 @@ normal replying, attention handling, and agent controls reachable.
   throughout. Reduced-motion users shall receive an immediate change; initial
   page rendering and always-visible touch composers shall not animate.
 
+### REQ-UI-THREADS-DECK-006: Pane arrangement
+
+Readers arrange several chats at once the way editor and terminal grids do.
+
+#### Acceptance criteria
+
+- **AC-UI-THREADS-DECK-006.1:** On desktop, dragging a pane's handle (or
+  moving it with the keyboard sensor) shall reorder the deck at once. A
+  hand-picked view sorted by selection order shall save the new order.
+- **AC-UI-THREADS-DECK-006.2:** A non-scrolling Grid shall offer handles
+  between columns and rows that resize the adjacent tracks with pointer or
+  arrow keys, never below the tile floor, remember the shares per grid shape,
+  and reset on double-click.
+- **AC-UI-THREADS-DECK-006.3:** Zoom shall show one pane across the whole
+  board and restore the previous arrangement when toggled again.
+- **AC-UI-THREADS-DECK-006.4:** Ctrl+Alt+Arrow shall move focus to the nearest
+  pane in that direction, Ctrl+Alt+1-9 to the numbered pane, and
+  Ctrl+Alt+Enter shall toggle Zoom, without reaching the composer.
+- **AC-UI-THREADS-DECK-006.5:** The Now screen (per row and per band), the
+  sidebar task menu (one task or a multi-selection) and the deck's Add chat
+  picker shall open chats in a built-in Grid view. Removing a chat from a
+  hand-picked view shall drop it from the deck, and removing the last one shall
+  delete the Grid view.
+
 ## Out of scope
 
 - Creating, deleting, renaming, reordering, or changing the primary session
@@ -277,8 +302,8 @@ normal replying, attention handling, and agent controls reachable.
 - Copying transcripts or an unbounded session list into a task status summary.
 - Replacing the full task workbench or its independent agent-tab behavior.
 - Full DOM virtualization of lightweight task-column shells.
-- Adjustable row counts, independent tile resizing, masonry, drag reordering,
-  and a new in-place expansion mode.
+- Manual row-count presets, per-tile (rather than per-track) resizing, and
+  masonry.
 - Multiple simultaneous phone transcripts or a hover-only touch workflow.
 
 Task-column scope, filters, sort, limits, and saved presentation persistence are in

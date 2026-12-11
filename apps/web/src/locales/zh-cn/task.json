@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "连接已断开。正在重新检查。",
   "commandWaitCheckBeforeSending_one": "有一条命令可能仍在运行，请在发送消息前检查。",
   "commandWaitCheckBeforeSending_other": "有 {{count}} 条命令可能仍在运行，请在发送消息前检查。",
-  "commandWaitLastSeen": "上次确认于 {{duration}}前"
+  "commandWaitLastSeen": "上次确认于 {{duration}}前",
+  "openInGrid": "在网格中打开",
+  "openTasksInGrid_one": "在网格中打开 {{count}} 个任务",
+  "openTasksInGrid_other": "在网格中打开 {{count}} 个任务"
 }

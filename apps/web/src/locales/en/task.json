@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "Connection lost. Checking again.",
   "commandWaitCheckBeforeSending_one": "One command may still be running. Check it before you send a message.",
   "commandWaitCheckBeforeSending_other": "{{count}} commands may still be running. Check them before you send a message.",
-  "commandWaitLastSeen": "Last seen {{duration}} ago"
+  "commandWaitLastSeen": "Last seen {{duration}} ago",
+  "openInGrid": "Open in grid",
+  "openTasksInGrid_one": "Open {{count}} task in grid",
+  "openTasksInGrid_other": "Open {{count}} tasks in grid"
 }

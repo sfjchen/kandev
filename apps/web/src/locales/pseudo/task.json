@@ -4034,5 +4034,8 @@
   "commandWaitCheckingAgain": "Ćōńńēćţĩōń ĺōśţ. Ćĥēćķĩńĝ àĝàĩń.",
   "commandWaitCheckBeforeSending_one": "Ōńē ćōḿḿàńď ḿàŷ śţĩĺĺ ƀē ŕũńńĩńĝ. Ćĥēćķ ĩţ ƀēƒōŕē ŷōũ śēńď à ḿēśśàĝē.",
   "commandWaitCheckBeforeSending_other": "{{count}} ćōḿḿàńďś ḿàŷ śţĩĺĺ ƀē ŕũńńĩńĝ. Ćĥēćķ ţĥēḿ ƀēƒōŕē ŷōũ śēńď à ḿēśśàĝē.",
-  "commandWaitLastSeen": "Ĺàśţ śēēń {{duration}} àĝō"
+  "commandWaitLastSeen": "Ĺàśţ śēēń {{duration}} àĝō",
+  "openInGrid": "Ōƥēń ĩń ĝŕĩď",
+  "openTasksInGrid_one": "Ōƥēń {{count}} ţàśķ ĩń ĝŕĩď",
+  "openTasksInGrid_other": "Ōƥēń {{count}} ţàśķś ĩń ĝŕĩď"
 }

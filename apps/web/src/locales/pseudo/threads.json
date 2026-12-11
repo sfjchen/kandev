@@ -150,5 +150,20 @@
   "statusWorking": "Ŵōŕķĩńĝ",
   "subagentCount_one": "{{count}} śũƀàĝēńţ",
   "subagentCount_other": "{{count}} śũƀàĝēńţś",
-  "title": "Ţĥŕēàďś"
+  "title": "Ţĥŕēàďś",
+  "gridView": "Ĝŕĩď",
+  "resizeColumns": "Ŕēśĩźē ćōĺũḿńś",
+  "resizeRows": "Ŕēśĩźē ŕōŵś",
+  "resizeHint": "Ďŕàĝ ōŕ ũśē àŕŕōŵ ķēŷś ţō ŕēśĩźē. Ďōũƀĺē-ćĺĩćķ ţō ēvēń ōũţ.",
+  "paneZoom": "Źōōḿ ćĥàţ",
+  "paneRestore": "Ŕēśţōŕē ĝŕĩď",
+  "paneRemove": "Ŕēḿōvē ƒŕōḿ ĝŕĩď",
+  "paneDrag": "Ḿōvē ćĥàţ {{index}}",
+  "paneDragHint": "Ďŕàĝ ţō ŕēōŕďēŕ. Ćţŕĺ+Àĺţ+{{index}} ƒōćũśēś ţĥĩś ćĥàţ, Ćţŕĺ+Àĺţ+àŕŕōŵś ḿōvē ƀēţŵēēń ćĥàţś.",
+  "addChat": "Àďď ćĥàţ",
+  "addChatHint": "Àďď ōŕ ŕēḿōvē ćĥàţś ĩń ţĥē ĝŕĩď",
+  "addChatSearch": "Śēàŕćĥ ćĥàţś...",
+  "addChatEmpty": "Ńō ćĥàţś ḿàţćĥ.",
+  "paneZoomHint": "Źōōḿ ćĥàţ (Ćţŕĺ+Àĺţ+Ēńţēŕ)",
+  "paneRestoreHint": "Ŕēśţōŕē ĝŕĩď (Ćţŕĺ+Àĺţ+Ēńţēŕ)"
 }

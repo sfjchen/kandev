@@ -17,6 +17,7 @@ import {
   IconSend,
   IconShieldCheck,
   IconX,
+  IconLayoutGridAdd,
 } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { Textarea } from "@kandev/ui/textarea";
@@ -112,6 +113,8 @@ type RowProps = {
   onFocus: () => void;
   /** Shows the task in the peek; a plain click on the title peeks, a modified click opens the task. */
   onPeek: () => void;
+  /** Adds the task's chat to the Threads grid. */
+  onGrid?: () => void;
 };
 
 /** Grows row buttons to a 44px target on touch screens. */
@@ -198,7 +201,8 @@ function RowActions({
   onDismiss,
   onToggleReply,
   replyOpen,
-}: Pick<RowProps, "item" | "onDone" | "onDismiss" | "onToggleReply" | "replyOpen">) {
+  onGrid,
+}: Pick<RowProps, "item" | "onDone" | "onDismiss" | "onToggleReply" | "replyOpen" | "onGrid">) {
   const { t } = useTranslation("now");
   return (
     <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-data-[focused=true]:opacity-100">
@@ -216,6 +220,21 @@ function RowActions({
           }}
         >
           <IconArrowBackUp />
+        </Button>
+      )}
+      {onGrid && (
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          className={TAP}
+          aria-label={t("gridHint")}
+          title={t("gridHint")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onGrid();
+          }}
+        >
+          <IconLayoutGridAdd />
         </Button>
       )}
       {item.bucket === "review" && (

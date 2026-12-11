@@ -64,25 +64,32 @@ export function useStableThreadOrder(
     /** Hard admission bound for normal live reconciliation. */
     maxItems?: number | null;
     live?: LiveThreadView;
+    /** Order the reader dragged into place; a new array replaces the held order once. */
+    manualOrder?: readonly string[] | null;
   } = {},
 ): ActiveThread[] {
   const orderRef = useRef<string[]>([]);
+  const appliedManualRef = useRef<readonly string[] | null>(null);
   const resetKeyRef = useRef<string | number | undefined>(resetKey);
   const hasNewMatch = useNewThreadMatch(options.live);
-  const isReset = hasNewMatch || resetKeyRef.current !== resetKey;
+  const manualOrder = options.manualOrder ?? null;
+  // A new match re-sorts the deck, except over an order the reader dragged into place: there it joins at the end.
+  const isReset = (hasNewMatch && !manualOrder) || resetKeyRef.current !== resetKey;
   const resetThreads = options.resetThreads ?? threads;
   const maxItems = options.maxItems ?? null;
   const source = isReset ? resetThreads : threads;
-  const previousOrder = isReset ? [] : orderRef.current;
+  const pendingManual = manualOrder !== appliedManualRef.current ? manualOrder : null;
+  const previousOrder = isReset ? [] : (pendingManual ?? orderRef.current);
   const ordered = useMemo(
     () => applyStableThreadOrder(previousOrder, source, maxItems),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the ref is the
     // carried-over order, deliberately read without re-running on its change.
-    [maxItems, resetKey, source],
+    [maxItems, resetKey, source, pendingManual],
   );
   useLayoutEffect(() => {
     orderRef.current = ordered.map((thread) => thread.taskId);
     resetKeyRef.current = resetKey;
-  }, [ordered, resetKey]);
+    appliedManualRef.current = manualOrder;
+  }, [ordered, resetKey, manualOrder]);
   return ordered;
 }
