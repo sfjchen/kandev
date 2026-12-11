@@ -167,5 +167,6 @@
   "addChatSearch": "Search chats...",
   "addChatEmpty": "No chats match.",
   "paneZoomHint": "Zoom chat (Ctrl+Alt+Enter)",
-  "paneRestoreHint": "Restore grid (Ctrl+Alt+Enter)"
+  "paneRestoreHint": "Restore grid (Ctrl+Alt+Enter)",
+  "gridDraftBlocked": "Save or discard your Threads view edits before opening chats in the grid."
 }

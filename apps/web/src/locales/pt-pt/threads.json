@@ -167,5 +167,6 @@
   "addChatSearch": "Pesquisar conversas...",
   "addChatEmpty": "Nenhuma conversa corresponde.",
   "paneZoomHint": "Ampliar conversa (Ctrl+Alt+Enter)",
-  "paneRestoreHint": "Restaurar grelha (Ctrl+Alt+Enter)"
+  "paneRestoreHint": "Restaurar grelha (Ctrl+Alt+Enter)",
+  "gridDraftBlocked": "Guarde ou descarte as alterações à vista de tópicos antes de abrir conversas na grelha."
 }

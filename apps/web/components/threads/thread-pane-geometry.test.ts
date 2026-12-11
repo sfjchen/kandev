@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shiftShare } from "./thread-grid-tracks";
+import { fitShares, shiftShare } from "./thread-grid-tracks";
 import { nearestPane } from "./thread-pane-controls";
 
 const rect = (left: number, top: number, width = 100, height = 100) =>
@@ -10,6 +10,12 @@ describe("pane geometry", () => {
     expect(shiftShare([1, 1, 1], 0, 0.5, 0.25)).toEqual([1.5, 0.5, 1]);
     expect(shiftShare([1, 1], 0, 5, 0.25)).toEqual([1.75, 0.25]);
     expect(shiftShare([1, 1], 0, -5, 0.25)).toEqual([0.25, 1.75]);
+  });
+
+  it("evens saved shares that would squeeze a track below its floor", () => {
+    expect(fitShares([3, 1], 1212, 360)).toEqual([1, 1]);
+    expect(fitShares([2, 1], 1212, 360)).toEqual([2, 1]);
+    expect(fitShares([3, 1], 600, 360)).toEqual([3, 1]);
   });
 
   it("picks the nearest pane in a direction on a 2x2 grid", () => {

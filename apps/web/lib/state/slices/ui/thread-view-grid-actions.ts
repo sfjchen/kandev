@@ -55,58 +55,71 @@ export function reorderTaskIds(ids: readonly string[], ordered: readonly string[
 }
 
 /**
- * Removes a view and falls back to the built-in default view when none remain.
+ * Returns where the active view's picks and sort live: its unsaved draft when one is open, else the saved view.
  */
-function dropView(state: ThreadViewsState, viewId: string) {
-  state.views = state.views.filter((view) => view.id !== viewId);
-  if (state.views.length === 0) state.views.push({ ...DEFAULT_THREAD_VIEW });
-  if (state.activeViewId === viewId) state.activeViewId = state.views[0].id;
+function editableTarget(state: ThreadViewsState): Pick<ThreadView, "taskScope" | "sort"> | null {
+  const view = state.views.find((candidate) => candidate.id === state.activeViewId);
+  if (!view) return null;
+  return state.draft?.baseViewId === view.id ? state.draft : view;
 }
 
 /**
- * Builds the Grid action family on the shared serialized saved-view write path.
+ * Tells whether opening chats in the Grid would strand unsaved edits to another view.
+ */
+export function gridBlockedByDraft(state: Pick<ThreadViewsState, "draft">): boolean {
+  return Boolean(state.draft && state.draft.baseViewId !== GRID_THREAD_VIEW_ID);
+}
+
+/**
+ * Builds the Grid action family on the shared serialized saved-view write path. Unsaved
+ * configurator edits are never dropped: edits land in the open draft, and opening the Grid
+ * refuses while another view has one.
  */
 export function buildThreadGridActions(mutate: Mutate) {
   return {
     openThreadsInGrid: (taskIds: string[], options: { replace?: boolean } = {}) =>
       mutate((state) => {
-        if (taskIds.length === 0) return false;
+        if (taskIds.length === 0 || gridBlockedByDraft(state)) return false;
         let grid = state.views.find((view) => view.id === GRID_THREAD_VIEW_ID);
         if (!grid) {
           if (state.views.length >= MAX_THREAD_VIEWS) return false;
           grid = createGridThreadView([]);
           state.views.push(grid);
         }
-        const kept = grid.taskScope.mode === "selected" ? grid.taskScope.taskIds : [];
-        const current = options.replace ? [] : kept;
-        grid.taskScope = { mode: "selected", taskIds: appendGridTaskIds(current, taskIds) };
         state.activeViewId = GRID_THREAD_VIEW_ID;
-        state.draft = null;
+        const target = editableTarget(state) ?? grid;
+        const kept = target.taskScope.mode === "selected" ? target.taskScope.taskIds : [];
+        const current = options.replace ? [] : kept;
+        target.taskScope = { mode: "selected", taskIds: appendGridTaskIds(current, taskIds) };
       }),
     removeThreadFromView: (taskId: string) =>
       mutate((state) => {
-        const view = state.views.find((candidate) => candidate.id === state.activeViewId);
-        if (!view || view.taskScope.mode !== "selected") return false;
-        const next = view.taskScope.taskIds.filter((id) => id !== taskId);
-        if (next.length === view.taskScope.taskIds.length) return false;
-        state.draft = null;
-        // A saved selected scope cannot be empty, so the last removal retires the view.
-        if (next.length === 0) dropView(state, view.id);
-        else view.taskScope = { mode: "selected", taskIds: next };
+        const target = editableTarget(state);
+        if (!target || target.taskScope.mode !== "selected") return false;
+        const next = target.taskScope.taskIds.filter((id) => id !== taskId);
+        if (next.length === target.taskScope.taskIds.length) return false;
+        if (next.length > 0 || state.draft) {
+          target.taskScope = { mode: "selected", taskIds: next };
+          return;
+        }
+        // A saved selected scope cannot be empty: the Grid retires, a reader's own view keeps its last chat.
+        if (state.activeViewId !== GRID_THREAD_VIEW_ID) return false;
+        state.views = state.views.filter((view) => view.id !== GRID_THREAD_VIEW_ID);
+        if (state.views.length === 0) state.views.push({ ...DEFAULT_THREAD_VIEW });
+        state.activeViewId = state.views[0].id;
       }),
     reorderThreadViewTasks: (orderedTaskIds: string[]) =>
       mutate((state) => {
-        const view = state.views.find((candidate) => candidate.id === state.activeViewId);
-        if (!view || view.taskScope.mode !== "selected" || view.sort.key !== "selection") {
+        const target = editableTarget(state);
+        if (!target || target.taskScope.mode !== "selected" || target.sort.key !== "selection") {
           return false;
         }
-        const current = view.taskScope.taskIds;
-        const desc = view.sort.direction === "desc";
+        const current = target.taskScope.taskIds;
+        const desc = target.sort.direction === "desc";
         const shown = desc ? [...orderedTaskIds].reverse() : orderedTaskIds;
         const next = reorderTaskIds(current, shown);
         if (next.every((id, index) => id === current[index])) return false;
-        view.taskScope = { mode: "selected", taskIds: next };
-        state.draft = null;
+        target.taskScope = { mode: "selected", taskIds: next };
       }),
   };
 }

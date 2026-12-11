@@ -165,5 +165,6 @@
   "addChatSearch": "채팅 검색...",
   "addChatEmpty": "일치하는 채팅이 없습니다.",
   "paneZoomHint": "채팅 확대 (Ctrl+Alt+Enter)",
-  "paneRestoreHint": "그리드로 복원 (Ctrl+Alt+Enter)"
+  "paneRestoreHint": "그리드로 복원 (Ctrl+Alt+Enter)",
+  "gridDraftBlocked": "그리드에서 채팅을 열기 전에 스레드 보기 편집을 저장하거나 취소하세요."
 }

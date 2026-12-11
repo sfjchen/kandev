@@ -165,5 +165,6 @@
   "addChatSearch": "チャットを検索...",
   "addChatEmpty": "一致するチャットはありません。",
   "paneZoomHint": "チャットを拡大 (Ctrl+Alt+Enter)",
-  "paneRestoreHint": "グリッドに戻す (Ctrl+Alt+Enter)"
+  "paneRestoreHint": "グリッドに戻す (Ctrl+Alt+Enter)",
+  "gridDraftBlocked": "グリッドでチャットを開く前に、スレッドビューの編集を保存または破棄してください。"
 }
