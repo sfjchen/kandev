@@ -45,6 +45,7 @@ const INITIAL_FETCH_LIMIT = 100;
 const RUNNING_BACKFILL_INITIAL_DELAY_MS = 1200;
 const RUNNING_BACKFILL_INTERVAL_MS = 5000;
 const RUNNING_BACKFILL_MAX_INTERVAL_MS = 60_000;
+const RUNNING_BACKFILL_SKIP_MAX_MS = 30_000;
 const MAX_HISTORY_FETCH_ATTEMPTS = 2;
 const TERMINAL_SESSION_STATES: Partial<Record<TaskSessionState, true>> = {
   WAITING_FOR_INPUT: true,
@@ -685,9 +686,10 @@ function useResyncOnTurnSettle(params: {
 }
 
 /**
- * Backfills a running session's latest messages in case a live frame was missed. Ticks while live events keep
- * changing the cached list skip the read, since the stream is healthy and the turn-settle resync covers the rest.
- * A quiet read that finds nothing new doubles the next delay up to 60 s, and one that finds a gap resets it to 5 s.
+ * Backfills a running session's latest messages in case a live frame was missed. The first tick always reads, since
+ * the active prompt may be the missed frame. Later ticks skip the read while live events keep changing the cached
+ * list, up to 30 s since the last read. A read that finds nothing new doubles the next delay up to 60 s, one that
+ * finds a gap resets it to 5 s, and a failed read or a return to the tab keeps it at 5 s.
  */
 function useRunningMessageBackfill(
   taskSessionId: string | null,
@@ -701,20 +703,18 @@ function useRunningMessageBackfill(
     const generation = sessionFetchGenerationRef.current;
     const cached = () => store.getState().messages.bySession[taskSessionId];
     let seen = cached();
+    let lastRead = 0;
     let delay = RUNNING_BACKFILL_INTERVAL_MS;
     let timer = 0;
     let stopped = false;
+    let busy = false;
     const schedule = (ms: number) => {
-      if (!stopped) timer = window.setTimeout(sync, ms);
+      window.clearTimeout(timer);
+      if (!stopped) timer = window.setTimeout(() => void sync(), ms);
     };
-    const sync = async () => {
-      if (document.visibilityState === "hidden") return schedule(delay);
-      if (cached() !== seen) {
-        seen = cached();
-        delay = RUNNING_BACKFILL_INTERVAL_MS;
-        return schedule(delay);
-      }
+    const read = async () => {
       debug("running backfill", { sessionId: taskSessionId });
+      lastRead = Date.now();
       try {
         await fetchAndStoreMessages(
           taskSessionId,
@@ -723,18 +723,40 @@ function useRunningMessageBackfill(
         );
       } catch (err) {
         debug("running backfill failed", { sessionId: taskSessionId, err });
+        return true;
       }
-      const found = cached() !== seen;
+      return cached() !== seen;
+    };
+    const sync = async () => {
+      // The in-flight read schedules the next tick when it settles.
+      if (busy) return;
+      if (document.visibilityState === "hidden") return schedule(RUNNING_BACKFILL_INTERVAL_MS);
+      const live = cached() !== seen;
       seen = cached();
-      delay = found
+      if (live && lastRead && Date.now() - lastRead < RUNNING_BACKFILL_SKIP_MAX_MS) {
+        delay = RUNNING_BACKFILL_INTERVAL_MS;
+        return schedule(delay);
+      }
+      busy = true;
+      const reset = await read();
+      busy = false;
+      seen = cached();
+      delay = reset
         ? RUNNING_BACKFILL_INTERVAL_MS
         : Math.min(delay * 2, RUNNING_BACKFILL_MAX_INTERVAL_MS);
       schedule(delay);
     };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      delay = RUNNING_BACKFILL_INTERVAL_MS;
+      schedule(delay);
+    };
     schedule(RUNNING_BACKFILL_INITIAL_DELAY_MS);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [taskSessionId, shouldBackfill, store, sessionFetchGenerationRef]);
 }

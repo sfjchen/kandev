@@ -1341,19 +1341,37 @@ describe("running message backfill visibility", () => {
     unmount();
   });
 
-  it("skips the refresh while live events keep changing the cached messages", async () => {
+  it("reads once, then skips while live events change the cache, for up to 30 s", async () => {
     setVisibility("visible");
     const { unmount } = await renderRunningSession();
     const before = messageListCalls();
+    const liveFor = async (ms: number) => {
+      for (let t = 0; t < ms; t += 5_000) {
+        mockState.messages.bySession["sess-1"] = [makeMessage({ id: `live-${t}` })];
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+        });
+      }
+    };
 
-    for (let i = 0; i < 4; i += 1) {
-      mockState.messages.bySession["sess-1"] = [makeMessage({ id: `live-${i}` })];
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5_000);
-      });
-    }
+    await liveFor(20_000);
+    expect(messageListCalls() - before).toBe(1);
+    await liveFor(15_000);
+    expect(messageListCalls() - before).toBe(2);
+    unmount();
+  });
 
-    expect(messageListCalls() - before).toBe(0);
+  it("keeps the 5 s cadence after a failed refresh", async () => {
+    setVisibility("visible");
+    const { unmount } = await renderRunningSession();
+    mockWebSocketClient.request.mockRejectedValue(new Error("socket closed"));
+    const before = messageListCalls();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(11_200);
+    });
+
+    expect(messageListCalls() - before).toBe(3);
     unmount();
   });
 

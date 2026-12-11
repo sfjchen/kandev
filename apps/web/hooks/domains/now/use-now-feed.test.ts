@@ -82,6 +82,30 @@ describe("useNowFeed reload schedule", () => {
     unmount();
   });
 
+  it("keeps 1 reload loop when focus restarts it during a load", async () => {
+    const { unmount } = renderHook(() => useNowFeed());
+    await advance(0);
+    const finish: Array<() => void> = [];
+    const slow = () =>
+      new Promise((resolve) => finish.push(() => resolve([{ id: "t1", title: "A" }])));
+    fetchNowTasks.mockImplementationOnce(slow).mockImplementationOnce(slow);
+    window.dispatchEvent(new Event("focus"));
+    window.dispatchEvent(new Event("focus"));
+    await advance(0);
+    finish[0]();
+    await advance(0);
+    handlers.get("task.updated")?.();
+    finish[1]();
+    await advance(4_000);
+    const settled = fetchNowTasks.mock.calls.length;
+
+    await advance(29_000);
+    expect(fetchNowTasks).toHaveBeenCalledTimes(settled);
+    await advance(1_000);
+    expect(fetchNowTasks).toHaveBeenCalledTimes(settled + 1);
+    unmount();
+  });
+
   it("keeps the same task list when a reload returns the same tasks", async () => {
     const { result, unmount } = renderHook(() => useNowFeed());
     await advance(0);
