@@ -206,6 +206,7 @@ export function PeekPane({ target, now, children, onReply, onClose }: PaneProps)
           onReply={onReply}
           onClose={() => setReplyKey((k) => k + 1)}
           onNext={() => setReplyKey((k) => k + 1)}
+          autoFocus={false}
         />
       )}
     </div>
