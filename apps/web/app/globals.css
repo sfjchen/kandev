@@ -204,6 +204,17 @@
     scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
+  /* Top inset for every top bar. A Home Screen web app on iPhone draws under the status bar, and iOS 26 blurs the
+   * content in a soft band that reaches past the status bar's own height, over the top bar's buttons. In that mode
+   * the bars sit 10px lower, so the band only covers their opaque padding. Browser tabs and desktop keep 0. */
+  :root {
+    --app-top-inset: env(safe-area-inset-top, 0px);
+  }
+  @media (display-mode: standalone) and (pointer: coarse) {
+    :root {
+      --app-top-inset: calc(env(safe-area-inset-top, 0px) + 0.625rem);
+    }
+  }
   /* App shell: lock the document to the viewport; each route owns its scroll container. */
   html,
   body {
@@ -773,7 +784,7 @@ html[data-rendering-engine="webkit"] .quick-chat-dialog[data-state="closed"] {
   }
 
   .pt-safe {
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--app-top-inset);
   }
 
   .pl-safe {

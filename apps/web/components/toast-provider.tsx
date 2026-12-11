@@ -329,7 +329,7 @@ function ToastList({
       <ToastStack
         dismissToast={dismissToast}
         toasts={topToasts}
-        className="absolute top-[calc(3.25rem+env(safe-area-inset-top,0px)+var(--app-status-bar-height))] right-4 flex w-[calc(100vw-2rem)] max-w-[360px] flex-col-reverse gap-2"
+        className="absolute top-[calc(3.25rem+var(--app-top-inset)+var(--app-status-bar-height))] right-4 flex w-[calc(100vw-2rem)] max-w-[360px] flex-col-reverse gap-2"
       />
     </div>
   );

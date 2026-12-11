@@ -133,7 +133,7 @@ export function mobilePanelTopPadding(
   hasPageLevelFeedback = false,
 ): string {
   if (hasPageLevelFeedback) return "0px";
-  return `calc(${mobilePanelTopNavHeight(hasSharedTaskError)} + env(safe-area-inset-top, 0px))`;
+  return `calc(${mobilePanelTopNavHeight(hasSharedTaskError)} + var(--app-top-inset))`;
 }
 
 type SessionMobileLayoutProps = {
@@ -608,7 +608,7 @@ function MobileTopBarSticky(props: MobileTopBarStickyProps) {
   return (
     <div
       className="fixed top-0 left-0 right-0 z-40 bg-background border-b border-border"
-      style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+      style={{ paddingTop: "var(--app-top-inset)" }}
     >
       <SessionMobileTopBar
         taskId={props.activeTaskId}
