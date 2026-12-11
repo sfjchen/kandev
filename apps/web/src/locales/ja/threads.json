@@ -150,5 +150,20 @@
   "statusWorking": "作業中",
   "subagentCount_one": "{{count}} サブエージェント",
   "subagentCount_other": "{{count}} サブエージェント",
-  "title": "スレッド"
+  "title": "スレッド",
+  "gridView": "グリッド",
+  "resizeColumns": "列のサイズを変更",
+  "resizeRows": "行のサイズを変更",
+  "resizeHint": "ドラッグまたは矢印キーでサイズを変更します。ダブルクリックで均等にします。",
+  "paneZoom": "チャットを拡大",
+  "paneRestore": "グリッドに戻す",
+  "paneRemove": "グリッドから削除",
+  "paneDrag": "チャット {{index}} を移動",
+  "paneDragHint": "ドラッグで並べ替えます。Ctrl+Alt+{{index}} でこのチャットに移動し、Ctrl+Alt+矢印キーでチャット間を移動します。",
+  "addChat": "チャットを追加",
+  "addChatHint": "グリッドのチャットを追加または削除",
+  "addChatSearch": "チャットを検索...",
+  "addChatEmpty": "一致するチャットはありません。",
+  "paneZoomHint": "チャットを拡大 (Ctrl+Alt+Enter)",
+  "paneRestoreHint": "グリッドに戻す (Ctrl+Alt+Enter)"
 }

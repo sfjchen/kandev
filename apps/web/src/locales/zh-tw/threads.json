@@ -150,5 +150,20 @@
   "statusWorking": "正在處理",
   "subagentCount_one": "{{count}} 個子代理程式",
   "subagentCount_other": "{{count}} 個子代理程式",
-  "title": "對話流"
+  "title": "對話流",
+  "gridView": "網格",
+  "resizeColumns": "調整列寬",
+  "resizeRows": "調整行高",
+  "resizeHint": "拖動或使用方向鍵調整大小。雙擊可均分。",
+  "paneZoom": "放大對話",
+  "paneRestore": "恢復網格",
+  "paneRemove": "從網格中移除",
+  "paneDrag": "移動對話 {{index}}",
+  "paneDragHint": "拖動以重新排序。Ctrl+Alt+{{index}} 聚焦此對話，Ctrl+Alt+方向鍵在對話間移動。",
+  "addChat": "新增對話",
+  "addChatHint": "在網格中新增或移除對話",
+  "addChatSearch": "搜尋對話...",
+  "addChatEmpty": "沒有匹配的對話。",
+  "paneZoomHint": "放大對話 (Ctrl+Alt+Enter)",
+  "paneRestoreHint": "恢復網格 (Ctrl+Alt+Enter)"
 }

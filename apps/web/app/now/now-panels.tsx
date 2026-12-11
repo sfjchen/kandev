@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   IconArchive,
+  IconLayoutGridAdd,
   IconChecks,
   IconChevronDown,
   IconCircleCheck,
@@ -152,6 +153,36 @@ export function ConfirmAll({
         {t("cancel")}
       </Button>
     </span>
+  );
+}
+
+/**
+ * Opens every row of a band side by side in the Threads grid, replacing the grid's earlier picks.
+ */
+export function GridAll({
+  items,
+  onOpen,
+}: {
+  items: NowItem[];
+  onOpen: (taskIds: string[], options: { replace: boolean }) => void;
+}) {
+  const { t } = useTranslation("now");
+  if (items.length < 2) return null;
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      className="ml-auto normal-case tracking-normal"
+      title={t("gridAllHint")}
+      onClick={() =>
+        onOpen(
+          items.map((i) => i.task.id),
+          { replace: true },
+        )
+      }
+    >
+      <IconLayoutGridAdd /> {t("gridAll", { count: items.length })}
+    </Button>
   );
 }
 

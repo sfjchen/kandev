@@ -5,6 +5,10 @@ export const DEFAULT_THREAD_VIEW_ID = "view-all-threads";
 export const DEFAULT_THREAD_VIEW_NAME = "All threads";
 export const DEFAULT_THREAD_VIEW_NAME_KEY = "threads:allThreads";
 export const DEFAULT_THREAD_VIEW_MAX_COLUMNS = 5;
+export const GRID_THREAD_VIEW_ID = "view-grid";
+// i18n-exempt: canonical persisted name for the built-in Grid view; renderers translate this id.
+export const GRID_THREAD_VIEW_NAME = "Grid";
+const GRID_THREAD_VIEW_NAME_KEY = "threads:gridView";
 export const MAX_THREAD_VIEWS = 50;
 
 export function createDefaultThreadView(id: string, name: string): ThreadView {
@@ -32,9 +36,13 @@ export function threadViewName(
   view: Pick<ThreadView, "id" | "name">,
   translate: (key: string) => string,
 ): string {
-  const isUnrenamedBuiltIn =
-    view.id === DEFAULT_THREAD_VIEW_ID && view.name === DEFAULT_THREAD_VIEW_NAME;
-  return isUnrenamedBuiltIn ? translate(DEFAULT_THREAD_VIEW_NAME_KEY) : view.name;
+  if (view.id === DEFAULT_THREAD_VIEW_ID && view.name === DEFAULT_THREAD_VIEW_NAME) {
+    return translate(DEFAULT_THREAD_VIEW_NAME_KEY);
+  }
+  if (view.id === GRID_THREAD_VIEW_ID && view.name === GRID_THREAD_VIEW_NAME) {
+    return translate(GRID_THREAD_VIEW_NAME_KEY);
+  }
+  return view.name;
 }
 
 export function normalizeThreadViews(views: ThreadView[] | undefined): ThreadView[] {

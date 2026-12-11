@@ -745,6 +745,9 @@ export type AppState = KanbanSlice & {
   renameThreadView: UIA["renameThreadView"];
   duplicateThreadView: UIA["duplicateThreadView"];
   reapplyThreadViewSort: UIA["reapplyThreadViewSort"];
+  openThreadsInGrid: UIA["openThreadsInGrid"];
+  removeThreadFromView: UIA["removeThreadFromView"];
+  reorderThreadViewTasks: UIA["reorderThreadViewTasks"];
   retryThreadViewSync: UIA["retryThreadViewSync"];
   clearThreadViewSyncError: UIA["clearThreadViewSyncError"];
   clearSidebarTaskPrefsSyncError: UIA["clearSidebarTaskPrefsSyncError"];

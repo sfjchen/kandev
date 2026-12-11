@@ -152,5 +152,20 @@
   "statusWorking": "Working",
   "subagentCount_one": "{{count}} subagent",
   "subagentCount_other": "{{count}} subagents",
-  "title": "Threads"
+  "title": "Threads",
+  "gridView": "Grid",
+  "resizeColumns": "Resize columns",
+  "resizeRows": "Resize rows",
+  "resizeHint": "Drag or use arrow keys to resize. Double-click to even out.",
+  "paneZoom": "Zoom chat",
+  "paneRestore": "Restore grid",
+  "paneRemove": "Remove from grid",
+  "paneDrag": "Move chat {{index}}",
+  "paneDragHint": "Drag to reorder. Ctrl+Alt+{{index}} focuses this chat, Ctrl+Alt+arrows move between chats.",
+  "addChat": "Add chat",
+  "addChatHint": "Add or remove chats in the grid",
+  "addChatSearch": "Search chats...",
+  "addChatEmpty": "No chats match.",
+  "paneZoomHint": "Zoom chat (Ctrl+Alt+Enter)",
+  "paneRestoreHint": "Restore grid (Ctrl+Alt+Enter)"
 }

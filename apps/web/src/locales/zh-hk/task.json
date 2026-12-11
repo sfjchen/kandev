@@ -3486,5 +3486,8 @@
   "commentRunActionRecorded": "已記錄代理操作",
   "commentRunTurnRecorded": "已記錄代理回覆",
   "commentRunWaitingForWorkspace": "正在等待工作區",
-  "commentRunView": "查看執行"
+  "commentRunView": "查看執行",
+  "openInGrid": "在網格中開啟",
+  "openTasksInGrid_one": "在網格中開啟 {{count}} 個任務",
+  "openTasksInGrid_other": "在網格中開啟 {{count}} 個任務"
 }

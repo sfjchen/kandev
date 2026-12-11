@@ -13,6 +13,7 @@ import type {
   ThreadViewSnapshot,
 } from "./thread-view-types";
 import { toApiThreadDraft, toApiThreadView } from "./thread-view-wire";
+import { buildThreadGridActions } from "./thread-view-grid-actions";
 
 type ImmerSet = (recipe: (draft: UISlice) => void, shouldReplace?: false | undefined) => void;
 
@@ -211,6 +212,7 @@ export function buildThreadViewActions(set: ImmerSet, get: () => UISlice) {
     mutateThreadViews(set, get, fn);
 
   return {
+    ...buildThreadGridActions(mutate),
     setThreadActiveView: (viewId: string) => {
       const before = snapshotThreadViews(get().threadViews);
       let committed = false;

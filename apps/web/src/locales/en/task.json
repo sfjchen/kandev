@@ -3486,5 +3486,8 @@
   "commentRunActionRecorded": "Agent action recorded",
   "commentRunTurnRecorded": "Agent reply recorded",
   "commentRunWaitingForWorkspace": "Waiting for workspace",
-  "commentRunView": "View run"
+  "commentRunView": "View run",
+  "openInGrid": "Open in grid",
+  "openTasksInGrid_one": "Open {{count}} task in grid",
+  "openTasksInGrid_other": "Open {{count}} tasks in grid"
 }

@@ -9,6 +9,7 @@ import type { useNowFeed } from "@/hooks/domains/now/use-now-feed";
 import { linkToTask, linkToTaskOverview } from "@/lib/links";
 import type { NowItem } from "@/lib/now/now-feed";
 import { useRouter } from "@/lib/routing/client-router";
+import { useOpenInGrid } from "@/hooks/use-open-in-grid";
 
 /**
  * Wraps the feed's actions with toasts and navigation for the page.
@@ -21,6 +22,7 @@ export function useRowActions(feed: ReturnType<typeof useNowFeed>) {
   const openTask = useCallback((id: string) => router.push(linkToTask(id)), [router]);
   const open = useCallback((item: NowItem) => openTask(item.task.id), [openTask]);
   const board = useCallback(() => router.push(linkToTaskOverview({ board: true })), [router]);
+  const grid = useOpenInGrid();
   const done = useCallback(
     (item: NowItem) => {
       feed.done(item.task).then(
@@ -79,6 +81,7 @@ export function useRowActions(feed: ReturnType<typeof useNowFeed>) {
     open,
     openTask,
     board,
+    grid,
     done,
     doneMany,
     start,

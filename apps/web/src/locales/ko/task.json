@@ -3486,5 +3486,8 @@
   "commentRunActionRecorded": "에이전트 작업 기록됨",
   "commentRunTurnRecorded": "에이전트 응답 기록됨",
   "commentRunWaitingForWorkspace": "작업 공간 대기 중",
-  "commentRunView": "실행 보기"
+  "commentRunView": "실행 보기",
+  "openInGrid": "그리드에서 열기",
+  "openTasksInGrid_one": "작업 {{count}}개를 그리드에서 열기",
+  "openTasksInGrid_other": "작업 {{count}}개를 그리드에서 열기"
 }

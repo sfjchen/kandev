@@ -3486,5 +3486,8 @@
   "commentRunActionRecorded": "Àĝēńţ àćţĩōń ŕēćōŕďēď",
   "commentRunTurnRecorded": "Àĝēńţ ŕēƥĺŷ ŕēćōŕďēď",
   "commentRunWaitingForWorkspace": "Ŵàĩţĩńĝ ƒōŕ ŵōŕķśƥàćē",
-  "commentRunView": "Vĩēŵ ŕũń"
+  "commentRunView": "Vĩēŵ ŕũń",
+  "openInGrid": "Ōƥēń ĩń ĝŕĩď",
+  "openTasksInGrid_one": "Ōƥēń {{count}} ţàśķ ĩń ĝŕĩď",
+  "openTasksInGrid_other": "Ōƥēń {{count}} ţàśķś ĩń ĝŕĩď"
 }

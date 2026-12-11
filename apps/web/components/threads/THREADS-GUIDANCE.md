@@ -29,14 +29,38 @@ wall of columns is a glance across running work, and letting every mounted
 column advance its own read cursor would mark threads read that nobody looked
 at.
 
-Columns share the board width (`flex-1` above a 360px minimum). Grid uses the
-same direct task children in column-major order, two equal rows, and the same
-width floor. One task fills the height; fewer than two 300px rows plus the 12px
-gap temporarily selects Columns without changing the saved layout. Board
-content size owns this fallback and reflow recovery. Both visible rows activate
-selected conversations; stale observer callbacks cannot replace the current
-window. The phone keeps one full-width snapping column and one active detail,
-without overwriting the saved desktop layout.
+Columns share the board width (`flex-1` above a 360px minimum). Grid
+auto-tiles by count and measured board size in `resolveThreadLayout`: 1 fills
+the board, 2 sit side by side, 3-4 form 2x2, more form near-square tiles
+capped by the 360px width and 300px height floors. When every tile fits, the
+flow is row-major and a short final row's last tile spans the empty cells;
+past the width floor the grid keeps its rows, flows column-major and scrolls
+sideways. Fewer than two 300px rows plus the 12px gap temporarily selects
+Columns without changing the saved layout. Board content size owns this
+fallback and reflow recovery. Visible rows activate selected conversations;
+stale observer callbacks cannot replace the current window. The phone keeps
+one full-width snapping column and one active detail, without overwriting the
+saved desktop layout.
+
+## Panes
+
+Desktop panes add a drag handle (dnd-kit sortable), Zoom and, in a
+selected-scope view, Remove (`thread-pane-controls.tsx`). A dragged order
+shows at once through `useStableThreadOrder`'s `manualOrder` until the next
+order reset; a selected-scope view sorted by `selection` also saves it through
+`reorderThreadViewTasks`. Zoom hides the other panes with `display: none`, so
+activation unmounts their transcripts like any offscreen tile. Grid track
+shares live in `thread-grid-tracks.tsx`, per grid shape in local storage;
+handles exist only when the grid does not scroll sideways, and double-click
+evens them. `useThreadPaneKeys` binds Ctrl+Alt+Arrow (nearest pane by
+geometry), Ctrl+Alt+1-9 and Ctrl+Alt+Enter (zoom) in the window capture phase
+so the composer never also sees Ctrl+Alt+Enter as send; AltGr is ignored.
+
+The built-in Grid view (`GRID_THREAD_VIEW_ID`) collects chats opened from Now,
+the sidebar menu ("Open in grid", or a multi-selection) and the deck's Add chat
+picker through `openThreadsInGrid`. A single pick appends; a band or selection
+replaces. Removing the last chat deletes the view, since a saved selected scope
+cannot be empty.
 
 `ThreadView` and `ThreadViewDraft` own `layout` and `autoHideComposer` through
 the existing backend-owned user settings and view actions. Defaults are

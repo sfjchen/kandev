@@ -152,5 +152,20 @@
   "statusWorking": "正在处理",
   "subagentCount_one": "{{count}} 个子智能体",
   "subagentCount_other": "{{count}} 个子智能体",
-  "title": "对话流"
+  "title": "对话流",
+  "gridView": "网格",
+  "resizeColumns": "调整列宽",
+  "resizeRows": "调整行高",
+  "resizeHint": "拖动或使用方向键调整大小。双击可均分。",
+  "paneZoom": "放大对话",
+  "paneRestore": "恢复网格",
+  "paneRemove": "从网格中移除",
+  "paneDrag": "移动对话 {{index}}",
+  "paneDragHint": "拖动以重新排序。Ctrl+Alt+{{index}} 聚焦此对话，Ctrl+Alt+方向键在对话间移动。",
+  "addChat": "添加对话",
+  "addChatHint": "在网格中添加或移除对话",
+  "addChatSearch": "搜索对话...",
+  "addChatEmpty": "没有匹配的对话。",
+  "paneZoomHint": "放大对话 (Ctrl+Alt+Enter)",
+  "paneRestoreHint": "恢复网格 (Ctrl+Alt+Enter)"
 }

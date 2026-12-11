@@ -107,3 +107,18 @@ describe("useStableThreadOrder", () => {
     expect(ids(result.current)).toEqual(["b", "a"]);
   });
 });
+
+describe("useStableThreadOrder manual order", () => {
+  it("applies a dragged order and keeps appending arrivals after it", () => {
+    const threads = [thread("a"), thread("b"), thread("c")];
+    const { result, rerender } = renderHook(
+      ({ list, manualOrder }) => useStableThreadOrder(list, "k", { manualOrder }),
+      { initialProps: { list: threads, manualOrder: null as string[] | null } },
+    );
+    expect(ids(result.current)).toEqual(["a", "b", "c"]);
+    rerender({ list: threads, manualOrder: ["c", "a", "b"] });
+    expect(ids(result.current)).toEqual(["c", "a", "b"]);
+    rerender({ list: [...threads, thread("d")], manualOrder: ["c", "a", "b"] });
+    expect(ids(result.current)).toEqual(["c", "a", "b", "d"]);
+  });
+});

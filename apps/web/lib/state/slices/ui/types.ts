@@ -544,6 +544,12 @@ export type UISliceActions = {
   renameThreadView: (viewId: string, name: string) => void;
   duplicateThreadView: (viewId: string, name: string) => void;
   reapplyThreadViewSort: () => void;
+  /** Adds tasks to (or, with `replace`, fills) the built-in Grid view and makes it active. */
+  openThreadsInGrid: (taskIds: string[], options?: { replace?: boolean }) => void;
+  /** Removes a task from the active selected-scope view. */
+  removeThreadFromView: (taskId: string) => void;
+  /** Persists a dragged pane order into the active selection-sorted view. */
+  reorderThreadViewTasks: (orderedTaskIds: string[]) => void;
   retryThreadViewSync: () => void;
   clearThreadViewSyncError: () => void;
   clearSidebarTaskPrefsSyncError: () => void;

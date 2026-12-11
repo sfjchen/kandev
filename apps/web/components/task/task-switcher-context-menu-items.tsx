@@ -38,6 +38,7 @@ import { useTaskPluginPrimaryMenuEntries } from "./task-switcher-plugin-menu-ite
 import { TaskPriorityContextMenu } from "./task-priority-context-menu";
 import type { TaskContextMenuItemsProps } from "./task-switcher-context-menu";
 import { taskRowActionAvailability } from "./task-row-action-availability";
+import { TaskOpenInGridItem } from "./task-open-in-grid-item";
 import { TaskMoveItems } from "./task-switcher-context-menu-move-items";
 import { TaskContextMenuSubContent } from "./task-context-menu-sub-content";
 
@@ -271,6 +272,7 @@ function SingleMarkGroup({
         />
       )}
       <TaskTurnErrorDismissItem task={task} disabled={isDeleting} />
+      {!task.isArchived && <TaskOpenInGridItem taskIds={[task.id]} />}
     </>
   );
 }
@@ -456,6 +458,7 @@ function BulkSelectionMenuItems(props: BulkSelectionMenuProps) {
             <>
               <BulkPinMenuItem {...props} />
               <TaskColorMenu taskIds={props.actingIds} />
+              <TaskOpenInGridItem taskIds={props.actingIds} />
             </>
           ),
         },

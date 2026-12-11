@@ -75,7 +75,7 @@ describe("ThreadsBoard — presentation reflow", () => {
     expect(scroll).not.toHaveBeenCalled();
   });
   // @covers AC-UI-THREADS-DECK-004.1, AC-UI-THREADS-DECK-004.2
-  it("uses two column-major rows without replacing the task shells", () => {
+  it("auto-tiles 3 chats into 2 rows without replacing the task shells", () => {
     const measure = mockBoardResize();
     const threads = ["a", "b", "c"].map((taskId) => thread({ taskId }));
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(() => {});
@@ -86,7 +86,7 @@ describe("ThreadsBoard — presentation reflow", () => {
       <ThreadsBoard threads={threads} layout="grid" focusedTaskId="b" onOpenTask={() => {}} />,
     );
     const board = screen.getByTestId(BOARD_TEST_ID);
-    expect(board.style.gridTemplateRows).toBe("repeat(2, minmax(0, 1fr))");
+    expect(board.style.gridTemplateRows).toBe("minmax(0, 1fr) minmax(0, 1fr)");
     expect([...board.children]).toEqual(shells);
     expect(scroll).toHaveBeenCalledTimes(2);
   });

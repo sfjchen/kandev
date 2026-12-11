@@ -206,6 +206,7 @@ describe("TaskItemWithContextMenu — grouped single-task actions", () => {
       "Pin",
       "Color",
       "Priority",
+      "Open in grid",
       "Edit",
       "Rename",
       "Duplicate",
@@ -275,6 +276,7 @@ describe("TaskItemWithContextMenu — grouped bulk actions", () => {
     expect(labels).toEqual([
       "Pin 2 tasks",
       "Color",
+      "Open 2 tasks in grid",
       "Move to",
       "Change workflow for selected tasks",
       "Archive 2 tasks",

@@ -106,5 +106,9 @@
   "olderMessages_one": "{{count}} older message",
   "olderMessages_other": "{{count}} older messages",
   "statusQuestion": "Asked you a question",
-  "yourPick": "Your pick"
+  "yourPick": "Your pick",
+  "gridHint": "Open in grid (side by side with other chats)",
+  "gridAll_one": "Grid {{count}}",
+  "gridAll_other": "Grid all {{count}}",
+  "gridAllHint": "Open these chats side by side in the Threads grid"
 }

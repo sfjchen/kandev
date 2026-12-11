@@ -150,5 +150,20 @@
   "statusWorking": "작업 중",
   "subagentCount_one": "하위 에이전트 {{count}}개",
   "subagentCount_other": "하위 에이전트 {{count}}개",
-  "title": "스레드"
+  "title": "스레드",
+  "gridView": "그리드",
+  "resizeColumns": "열 크기 조정",
+  "resizeRows": "행 크기 조정",
+  "resizeHint": "드래그하거나 화살표 키로 크기를 조정합니다. 더블클릭하면 균등하게 맞춥니다.",
+  "paneZoom": "채팅 확대",
+  "paneRestore": "그리드로 복원",
+  "paneRemove": "그리드에서 제거",
+  "paneDrag": "채팅 {{index}} 이동",
+  "paneDragHint": "드래그하여 순서를 바꿉니다. Ctrl+Alt+{{index}}로 이 채팅에 포커스하고, Ctrl+Alt+화살표로 채팅 간에 이동합니다.",
+  "addChat": "채팅 추가",
+  "addChatHint": "그리드에 채팅 추가 또는 제거",
+  "addChatSearch": "채팅 검색...",
+  "addChatEmpty": "일치하는 채팅이 없습니다.",
+  "paneZoomHint": "채팅 확대 (Ctrl+Alt+Enter)",
+  "paneRestoreHint": "그리드로 복원 (Ctrl+Alt+Enter)"
 }

@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, type ComponentProps } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useRouter, useSearchParams } from "@/lib/routing/client-router";
 import { KanbanHeader } from "@/components/kanban/kanban-header";
 import { ThreadsBoard } from "@/components/threads/threads-board";
 import { ThreadsViewControls } from "@/components/threads/threads-view-controls";
 import { MobileThreadPagination } from "@/components/threads/mobile-thread-pagination";
+import { ThreadsAddChat } from "@/components/threads/threads-add-chat";
 import { useAppStore } from "@/components/state-provider";
 import { useAllWorkflowSnapshots } from "@/hooks/domains/kanban/use-all-workflow-snapshots";
 import { useKanbanDisplaySettings } from "@/hooks/use-kanban-display-settings";
@@ -46,14 +47,17 @@ function ThreadsPageHeader({
         />
       }
       taskListingControls={
-        <ThreadsViewControls
-          candidates={query.candidates}
-          repositories={repositories}
-          admittedCount={query.admittedCandidates.length}
-          matchingCount={query.matchingCount + query.temporaryAdmissionCount}
-          hiddenCount={query.hiddenCount}
-          gridHeightFallback={gridHeightFallback}
-        />
+        <>
+          <ThreadsAddChat candidates={query.candidates} threads={threads} />
+          <ThreadsViewControls
+            candidates={query.candidates}
+            repositories={repositories}
+            admittedCount={query.admittedCandidates.length}
+            matchingCount={query.matchingCount + query.temporaryAdmissionCount}
+            hiddenCount={query.hiddenCount}
+            gridHeightFallback={gridHeightFallback}
+          />
+        </>
       }
     />
   );
@@ -120,11 +124,24 @@ function useThreadDeck(
     threadViews.orderResetGeneration,
     initialSnapshotsReady ? "ready" : "loading",
   ].join(":");
+  const [manual, setManual] = useState<{ key: string; order: string[] } | null>(null);
   const threads = useStableThreadOrder(query.stableCandidates, orderResetKey, {
     resetThreads: query.admittedCandidates,
     maxItems: query.effectiveView.maxColumns,
+    manualOrder: manual?.key === orderResetKey ? manual.order : null,
   });
-  return { query, threads };
+  const reorderSaved = useAppStore((state) => state.reorderThreadViewTasks);
+  // The dragged order shows at once; a hand-picked, selection-sorted view also saves it.
+  const reorder = useCallback(
+    (order: string[]) => {
+      setManual({ key: orderResetKey, order });
+      reorderSaved(order);
+    },
+    [orderResetKey, reorderSaved],
+  );
+  const removeFromView = useAppStore((state) => state.removeThreadFromView);
+  const canRemove = query.effectiveView.taskScope.mode === "selected";
+  return { query, threads, reorder, remove: canRemove ? removeFromView : undefined };
 }
 
 /**
@@ -174,7 +191,7 @@ export function ThreadsPageClient() {
 
   const requestedTaskId = searchParams.get("taskId");
   const requestedSessionId = searchParams.get("sessionId");
-  const { query, threads } = useThreadDeck(
+  const { query, threads, reorder, remove } = useThreadDeck(
     scopedSnapshots,
     scopedWorkspaceId,
     requestedTaskId,
@@ -213,6 +230,8 @@ export function ThreadsPageClient() {
         focusRequestKey={JSON.stringify([scopedWorkspaceId, requestedTaskId, requestedSessionId])}
         onInvalidRequestedSession={handleInvalidRequestedSession}
         onOpenTask={handleOpenTask}
+        onReorder={reorder}
+        onRemove={remove}
         renderHeader={(activeMobileTaskId, gridHeightFallback) => (
           <ThreadsPageHeader
             workspaceId={activeWorkspaceId}
