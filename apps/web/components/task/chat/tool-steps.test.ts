@@ -33,34 +33,64 @@ const TURN = [
     type: "tool_call",
     metadata: { status: "completed", normalized: { kind: "subagent_task" } },
   }),
-  msg("approve", { type: "tool_edit", metadata: { status: "pending" } }),
+  msg("approve", { type: "tool_edit", metadata: { status: "pending", tool_call_id: "c1" } }),
+  msg("perm", { type: "permission_request", metadata: { tool_call_id: "c1", status: "pending" } }),
   msg("answer", {}),
 ];
+const VIEW = { keep: null, activeTurnId: null };
 const ids = (ms: Message[]) => ms.map((m) => m.id);
 
 describe("filterToolSteps", () => {
   it("keeps everything when showing all", () => {
-    expect(filterToolSteps(TURN, { mode: "all", keep: null })).toBe(TURN);
+    expect(filterToolSteps(TURN, { ...VIEW, mode: "all" })).toBe(TURN);
   });
 
   it("hides successful steps and the text before them, keeping failures, subagents, approvals and the answer", () => {
-    const view = { mode: "hide_successful" as const, keep: null };
+    const view = { ...VIEW, mode: "hide_successful" as const };
     expect(ids(filterToolSteps(TURN, view))).toEqual([
       "ask",
       "why",
       "fail",
       "sub",
       "approve",
+      "perm",
       "answer",
     ]);
   });
 
   it("hides every finished step and subagent when hiding all, but keeps a call waiting for approval and a jump target", () => {
-    expect(ids(filterToolSteps(TURN, { mode: "hide_all", keep: null }))).toEqual([
+    expect(ids(filterToolSteps(TURN, { ...VIEW, mode: "hide_all" }))).toEqual([
       "ask",
       "approve",
+      "perm",
       "answer",
     ]);
-    expect(ids(filterToolSteps(TURN, { mode: "hide_all", keep: "read" }))).toContain("read");
+    expect(ids(filterToolSteps(TURN, { ...VIEW, mode: "hide_all", keep: "read" }))).toContain(
+      "read",
+    );
+  });
+
+  it("never shows a running step or the running turn's trailing text, so neither appears and then vanishes", () => {
+    const live = [
+      msg("ask", { author_type: "user" }),
+      msg("plan", {}),
+      msg("more", {}),
+      msg("grep", { type: "tool_search", metadata: { status: "in_progress", tool_call_id: "c2" } }),
+      msg("edit", { type: "tool_edit", metadata: { status: "pending", tool_call_id: "c3" } }),
+      msg("draft", {}),
+    ];
+    for (const mode of ["hide_all", "hide_successful"] as const) {
+      expect(ids(filterToolSteps(live, { mode, keep: null, activeTurnId: "t1" }))).toEqual(["ask"]);
+      expect(ids(filterToolSteps(live, { mode, keep: null, activeTurnId: null }))).toEqual([
+        "ask",
+        "draft",
+      ]);
+    }
+  });
+
+  it("shows the running turn's text when something visible follows it", () => {
+    const asking = [msg("context", {}), msg("q", { type: "clarification_request", metadata: {} })];
+    const view = { mode: "hide_all" as const, keep: null, activeTurnId: "t1" };
+    expect(ids(filterToolSteps(asking, view))).toEqual(["context", "q"]);
   });
 });

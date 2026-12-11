@@ -163,6 +163,8 @@ export type ProcessedMessagesOptions = {
   lastAgentError?: LastAgentError | null;
   currentTurnId?: string | null;
   currentTurnCompleted?: boolean;
+  /** The session's running turn, whose trailing agent text waits until the turn ends. */
+  activeTurnId?: string | null;
   pendingAction?: TaskPendingAction | null;
 };
 
@@ -372,7 +374,7 @@ function buildGroupedItemsForHook(args: {
 }): RenderItem[] {
   return insertLastAgentErrorItem(
     buildGroupedRenderItems(
-      filterToolSteps(args.regularMessages, args.toolSteps),
+      filterToolSteps(args.regularMessages, args.toolSteps, args.allSessionMessages),
       args.resolvedSessionId,
       {
         canAnchorPrepareProgress: canAnchorPrepareProgress(
@@ -627,7 +629,7 @@ export function useProcessedMessages(
     [allMessages],
   );
 
-  const toolSteps = useToolStepsView();
+  const toolSteps = useToolStepsView(options.activeTurnId ?? null);
   const rawGroupedItems = useMemo<RenderItem[]>(() => {
     return buildGroupedItemsForHook({
       regularMessages: insertLocalMessages(regularMessages, options.localStatusMessages),

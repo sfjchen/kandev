@@ -458,6 +458,7 @@ function useSessionData(
     lastAgentError,
     currentTurnId,
     currentTurnCompleted,
+    activeTurnId,
     pendingAction: session?.pending_action,
     localStatusMessages,
   });
