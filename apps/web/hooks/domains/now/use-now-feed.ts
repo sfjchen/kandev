@@ -1,9 +1,10 @@
 /**
- * Keeps the Now screen's task list fresh: polls every 4 s while the page is visible, every 30 s
- * while hidden, refetches on focus, and exposes optimistic Done, Start and Archive actions and Reply.
+ * Keeps the Now screen's task list fresh: reloads within 4 s of a task or session event while the page is visible,
+ * every 30 s otherwise as a fallback, and on focus. Exposes optimistic Done, Start and Archive actions and Reply.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppStore } from "@/components/state-provider";
+import { getWebSocketClient } from "@/lib/ws/connection";
 import {
   archiveNowTask,
   fetchNowTasks,
@@ -14,8 +15,18 @@ import {
 } from "@/lib/now/now-api";
 import type { NowTask } from "@/lib/now/now-feed";
 
-const VISIBLE_POLL_MS = 4_000;
-const HIDDEN_POLL_MS = 30_000;
+/** Shortest gap between 2 loads that task events trigger. */
+const EVENT_GAP_MS = 4_000;
+/** Fallback reload interval when no task event arrives, or while the page is hidden. */
+const IDLE_POLL_MS = 30_000;
+const TASK_EVENTS = [
+  "task.created",
+  "task.updated",
+  "task.deleted",
+  "task.state_changed",
+  "task.status_summary.updated",
+  "session.state_changed",
+] as const;
 
 export type NowFeedState = {
   workspaceId: string | null;
@@ -30,18 +41,28 @@ export type NowFeedState = {
 };
 
 /**
- * Schedules repeated loads at a visibility-dependent interval and reloads on focus. Each restart
- * bumps a generation so an older loop stops instead of running beside the new one.
+ * Schedules loads: 1 within 4 s of the last load whenever a task or session event arrives while the page is visible,
+ * else every 30 s, and 1 on focus or on reconnecting. Each restart bumps a generation so an older loop stops
+ * instead of running beside the new one.
  */
 function usePolling(load: () => Promise<void>, enabled: boolean) {
+  const connected = useAppStore((s) => s.connection.status === "connected");
   useEffect(() => {
     if (!enabled) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let gen = 0;
+    let last = 0;
+    let busy = false;
+    let dirty = false;
+    const soon = () => Math.max(0, last + EVENT_GAP_MS - Date.now());
     const tick = async (mine: number) => {
+      busy = true;
+      dirty = false;
+      last = Date.now();
       await load();
+      busy = false;
       if (mine !== gen) return;
-      timer = setTimeout(() => void tick(mine), document.hidden ? HIDDEN_POLL_MS : VISIBLE_POLL_MS);
+      timer = setTimeout(() => void tick(mine), dirty ? soon() : IDLE_POLL_MS);
     };
     const restart = () => {
       clearTimeout(timer);
@@ -50,16 +71,34 @@ function usePolling(load: () => Promise<void>, enabled: boolean) {
     const onWake = () => {
       if (!document.hidden) restart();
     };
+    const onEvent = () => {
+      if (document.hidden || dirty) return;
+      dirty = true;
+      if (busy) return;
+      clearTimeout(timer);
+      const mine = gen;
+      timer = setTimeout(() => void tick(mine), soon());
+    };
+    const client = connected ? getWebSocketClient() : null;
+    const offs = TASK_EVENTS.map((a) => client?.on(a, onEvent));
     restart();
     document.addEventListener("visibilitychange", onWake);
     window.addEventListener("focus", onWake);
     return () => {
       gen++;
       clearTimeout(timer);
+      offs.forEach((off) => off?.());
       document.removeEventListener("visibilitychange", onWake);
       window.removeEventListener("focus", onWake);
     };
-  }, [load, enabled]);
+  }, [load, enabled, connected]);
+}
+
+/**
+ * Returns the previous value when the next one serializes the same, so an unchanged reload re-renders nothing.
+ */
+function keepIfSame<T>(prev: T, next: T, ser: (v: T) => unknown = (v) => v): T {
+  return JSON.stringify(ser(prev)) === JSON.stringify(ser(next)) ? prev : next;
 }
 
 /**
@@ -88,8 +127,9 @@ export function useNowFeed(): NowFeedState {
       ]);
       // A load started for a workspace the user has since left must not replace the new one's rows.
       if (ctl.signal.aborted || wsRef.current !== workspaceId) return;
-      setTasks(ts.filter((t) => !hidden.current.has(t.id)));
-      setRepos(rs);
+      const shown = ts.filter((t) => !hidden.current.has(t.id));
+      setTasks((prev) => keepIfSame(prev, shown));
+      setRepos((prev) => keepIfSame(prev, rs, (m) => [...m]));
       setStatus("ready");
     } catch (err) {
       if (!ctl.signal.aborted) setStatus("error");

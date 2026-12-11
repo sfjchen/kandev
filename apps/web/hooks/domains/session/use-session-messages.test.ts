@@ -1327,16 +1327,33 @@ describe("running message backfill visibility", () => {
     vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
   }
 
-  it("refreshes a running session while the document is visible", async () => {
+  it("backs off quiet refreshes of a running session while the document is visible", async () => {
     setVisibility("visible");
     const { unmount } = await renderRunningSession();
     const before = messageListCalls();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(11_200);
+      await vi.advanceTimersByTimeAsync(31_200);
     });
 
+    // Reads at 1.2 s, 11.2 s and 31.2 s, since each finds nothing new.
     expect(messageListCalls() - before).toBe(3);
+    unmount();
+  });
+
+  it("skips the refresh while live events keep changing the cached messages", async () => {
+    setVisibility("visible");
+    const { unmount } = await renderRunningSession();
+    const before = messageListCalls();
+
+    for (let i = 0; i < 4; i += 1) {
+      mockState.messages.bySession["sess-1"] = [makeMessage({ id: `live-${i}` })];
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+    }
+
+    expect(messageListCalls() - before).toBe(0);
     unmount();
   });
 
