@@ -6,6 +6,7 @@ import {
   useSessionGitStatusByRepo,
 } from "./use-session-git-status";
 import { useCumulativeDiff } from "./use-cumulative-diff";
+import { useSharedReviewFiles } from "./share-review-files";
 import {
   findReviewPRByKey,
   useReviewPRSelection,
@@ -540,7 +541,7 @@ export function useReviewSources(
     refresh: refreshPRDiff,
   } = useReviewPRDiff(pr);
 
-  const { allFiles, sourceCounts } = useMemo(
+  const { allFiles: builtFiles, sourceCounts } = useMemo(
     () =>
       buildReviewSources({
         gitStatus: normalizedGitStatus,
@@ -566,6 +567,7 @@ export function useReviewSources(
       prScopeKey,
     ],
   );
+  const allFiles = useSharedReviewFiles(builtFiles);
 
   const rawPRFiles = useRawPRFiles(prDiffFiles, prRepoName, pr);
 

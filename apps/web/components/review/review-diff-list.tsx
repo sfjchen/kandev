@@ -5,6 +5,7 @@ import type { RevertBlockInfo } from "@/components/diff";
 import { getWebSocketClient } from "@/lib/ws/connection";
 import { requestFileContent, updateFileContent } from "@/lib/ws/workspace-files";
 import { generateUnifiedDiff, calculateHash } from "@/lib/utils/file-diff";
+import { shallow } from "zustand/shallow";
 import { useAppStore } from "@/components/state-provider";
 import { useToast } from "@/components/toast-provider";
 import { useRunComment } from "@/hooks/domains/comments/use-run-comment";
@@ -91,6 +92,19 @@ export const ReviewDiffList = memo(function ReviewDiffList({
   // different repos (e.g. `kandev/README.md` + `lvc/README.md`) get
   // distinct rows. Layer-qualified mixed changes use the same key helper so
   // reviewing one facet does not mark the other facet reviewed.
+  const prBranch = activeTaskPR?.head_branch;
+  const prRepoId = activeTaskPR?.repository_id;
+  // Stays the same object between renders so memoized file rows skip re-rendering.
+  const externalLinkContext = useMemo(
+    () => ({
+      baseBranchByRepo,
+      fallbackBaseBranch,
+      taskId: activeTaskId,
+      publishedPRBranch: prBranch,
+      publishedPRRepositoryId: prRepoId,
+    }),
+    [baseBranchByRepo, fallbackBaseBranch, activeTaskId, prBranch, prRepoId],
+  );
   const selectedIndex = selectedFile
     ? files.findIndex((f) => reviewFileKey(f) === selectedFile)
     : -1;
@@ -119,13 +133,7 @@ export const ReviewDiffList = memo(function ReviewDiffList({
       showRepoHeaders,
       scrollContainer: scrollContainerRef,
       suppressAutoMark: suppressAutoMarkRef,
-      externalLinkContext: {
-        baseBranchByRepo,
-        fallbackBaseBranch,
-        taskId: activeTaskId,
-        publishedPRBranch: activeTaskPR?.head_branch,
-        publishedPRRepositoryId: activeTaskPR?.repository_id,
-      },
+      externalLinkContext,
     },
   );
   return (
@@ -412,7 +420,12 @@ function useFileCommentEditor(
   };
 }
 
-function FileDiffSection({
+/**
+ * Renders 1 file's header and diff. Memoized, so a list re-render skips every file whose props kept their identity.
+ * The explicit comparer keeps the inner component a plain function fiber, where React 19.2 commits `useEffectEvent`
+ * updates (it skips them for compare-less memo components).
+ */
+const FileDiffSection = memo(function FileDiffSection({
   file,
   fileKey,
   isReviewed,
@@ -510,4 +523,4 @@ function FileDiffSection({
       />
     </div>
   );
-}
+}, shallow);

@@ -43,7 +43,7 @@ import { useSession } from "./use-session";
 
 const SESSION_ID = "session-1";
 const TASK_ID = "task-1";
-const RUNNING_SESSION_STATE = "RUNNING";
+const BUSY_SESSION_STATE = "STARTING";
 const INITIAL_SESSION_TIMESTAMP = "2026-07-31T08:00:00Z";
 const FIRST_SESSION_TIMESTAMP = "2026-07-31T08:00:01Z";
 const SECOND_SESSION_TIMESTAMP = "2026-07-31T08:00:02Z";
@@ -82,7 +82,7 @@ beforeEach(() => {
   });
   mocks.state.connection.status = "connected";
   mocks.state.taskSessions.items = {
-    [SESSION_ID]: session(RUNNING_SESSION_STATE, INITIAL_SESSION_TIMESTAMP),
+    [SESSION_ID]: session(BUSY_SESSION_STATE, INITIAL_SESSION_TIMESTAMP),
   };
   mocks.state.taskSessionsByTask.itemsByTaskId = {
     [TASK_ID]: [mocks.state.taskSessions.items[SESSION_ID]],
@@ -91,7 +91,7 @@ beforeEach(() => {
   mocks.state.taskSessions.readCursorEpochBySession = {};
   mocks.fetchTaskSessionConditional.mockResolvedValue({
     status: "ok",
-    data: { session: session(RUNNING_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
+    data: { session: session(BUSY_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
     etag: null,
   });
 });
@@ -181,14 +181,14 @@ describe("useSession subscription readiness", () => {
     mocks.fetchTaskSessionConditional
       .mockResolvedValueOnce({
         status: "ok",
-        data: { session: session(RUNNING_SESSION_STATE, INITIAL_SESSION_TIMESTAMP) },
+        data: { session: session(BUSY_SESSION_STATE, INITIAL_SESSION_TIMESTAMP) },
         etag: null,
       })
       .mockResolvedValueOnce({
         status: "ok",
         data: {
           session: {
-            ...session(RUNNING_SESSION_STATE, INITIAL_SESSION_TIMESTAMP),
+            ...session(BUSY_SESSION_STATE, INITIAL_SESSION_TIMESTAMP),
             copilot_managed_plugins_warning_at: warningAt,
           },
         },
@@ -217,7 +217,7 @@ describe("useSession snapshot ordering", () => {
     mocks.fetchTaskSessionConditional
       .mockResolvedValueOnce({
         status: "ok",
-        data: { session: session(RUNNING_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
+        data: { session: session(BUSY_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
         etag: SESSION_ETAG_V1,
       })
       .mockImplementationOnce(
@@ -228,7 +228,7 @@ describe("useSession snapshot ordering", () => {
       )
       .mockResolvedValueOnce({
         status: "ok",
-        data: { session: session(RUNNING_SESSION_STATE, SECOND_SESSION_TIMESTAMP) },
+        data: { session: session(BUSY_SESSION_STATE, SECOND_SESSION_TIMESTAMP) },
         etag: SESSION_ETAG_V2,
       });
 
@@ -260,7 +260,7 @@ describe("useSession snapshot ordering", () => {
     );
     mocks.fetchTaskSessionConditional.mockResolvedValue({
       status: "ok",
-      data: { session: session(RUNNING_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
+      data: { session: session(BUSY_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
       etag: null,
     });
 
@@ -280,7 +280,7 @@ describe("useSession hydration generations", () => {
       status: "ok",
       data: {
         session: {
-          ...session(RUNNING_SESSION_STATE, "2026-07-31T08:00:06Z"),
+          ...session(BUSY_SESSION_STATE, "2026-07-31T08:00:06Z"),
           last_read_message_id: "message-1",
         },
       },
@@ -325,7 +325,7 @@ describe("useSession late responses", () => {
     mocks.fetchTaskSessionConditional
       .mockResolvedValueOnce({
         status: "ok",
-        data: { session: session(RUNNING_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
+        data: { session: session(BUSY_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
         etag: SESSION_ETAG_V1,
       })
       .mockResolvedValueOnce({ status: "not-modified", etag: SESSION_ETAG_V1 });
@@ -354,7 +354,7 @@ describe("useSession late responses", () => {
     mocks.fetchTaskSessionConditional
       .mockResolvedValueOnce({
         status: "ok",
-        data: { session: session(RUNNING_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
+        data: { session: session(BUSY_SESSION_STATE, FIRST_SESSION_TIMESTAMP) },
         etag: SESSION_ETAG_V1,
       })
       .mockImplementationOnce(
@@ -365,7 +365,7 @@ describe("useSession late responses", () => {
       )
       .mockResolvedValueOnce({
         status: "ok",
-        data: { session: session(RUNNING_SESSION_STATE, SECOND_SESSION_TIMESTAMP) },
+        data: { session: session(BUSY_SESSION_STATE, SECOND_SESSION_TIMESTAMP) },
         etag: SESSION_ETAG_V2,
       });
 

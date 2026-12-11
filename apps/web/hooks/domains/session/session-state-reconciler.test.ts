@@ -144,7 +144,7 @@ it("reconciles provider-restored selectors without reviving saved settings", asy
 
 it("restarts with an unconditional read when consumers reacquire during a released read", async () => {
   vi.useFakeTimers();
-  const session = { ...sessionWithSavedModel(), state: "RUNNING" as const };
+  const session = { ...sessionWithSavedModel(), state: "STARTING" as const };
   const store = createAppStore();
   store.getState().setTaskSession({ ...session, metadata: {} });
   const releasedRead = deferred<Awaited<ReturnType<typeof api.fetchTaskSessionConditional>>>();
@@ -182,6 +182,22 @@ it("restarts with an unconditional read when consumers reacquire during a releas
     expect(store.getState().taskSessions.items[session.id].state).toBe("WAITING_FOR_INPUT"),
   );
   releaseSecond();
+});
+
+it("reads a RUNNING session once and leaves its updates to the subscription", async () => {
+  vi.useFakeTimers();
+  const session = { ...sessionWithSavedModel(), state: "RUNNING" as const };
+  const store = createAppStore();
+  store.getState().setTaskSession(session);
+  const fetch = vi
+    .spyOn(api, "fetchTaskSessionConditional")
+    .mockResolvedValue({ status: "ok", data: { session }, etag: SESSION_ETAG_V1 });
+
+  const release = acquireSessionStateReconciliation(store, session.id);
+  await vi.advanceTimersByTimeAsync(10_000);
+
+  expect(fetch).toHaveBeenCalledTimes(1);
+  release();
 });
 
 it("keeps a committed warning from a stale readiness snapshot", async () => {

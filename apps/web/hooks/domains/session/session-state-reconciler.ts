@@ -6,7 +6,9 @@ import type { TaskSession } from "@/lib/types/http";
 import { captureTaskSessionHydrationEpoch } from "@/lib/state/slices/session/hydration-epochs";
 import { isStaleSessionStateEvent } from "@/lib/session-state";
 
-const BUSY_SESSION_STATES = new Set(["STARTING", "RUNNING", "CREATED"]);
+// Polls only while a session is coming up, when readiness events can race the subscription. A RUNNING session's
+// state changes arrive over its WebSocket subscription, reconciled once when that subscription is ready.
+const BUSY_SESSION_STATES = new Set(["STARTING", "CREATED"]);
 const RECONCILE_POLL_INTERVAL_MS = 750;
 const RECONCILE_POLL_MAX_MS = 30_000;
 
