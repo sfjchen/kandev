@@ -41,6 +41,8 @@ type Phase = "idle" | "pending" | "sending" | "error";
 
 type CardProps = {
   decision: Decision;
+  /** Outside the project filter: kept mounted so its countdown survives, but not shown and not bulk-accepted. */
+  hidden: boolean;
   repoName: string | null;
   focused: boolean;
   now: number;
@@ -384,12 +386,16 @@ export function DecisionCard(props: CardProps) {
   useEffect(() => {
     if (props.acceptAll === last.current) return;
     last.current = props.acceptAll;
-    if (cyc.phase === "idle" && d.questions.every((q) => q.rec)) commit();
-  }, [props.acceptAll, cyc.phase, d, commit]);
+    // Only an untouched card takes the bulk accept, so an edited pick or a typed answer never goes out unseen.
+    const untouched = JSON.stringify(cyc.picks) === JSON.stringify(defaultPicks(d));
+    if (!props.hidden && cyc.phase === "idle" && untouched && d.questions.every((q) => q.rec))
+      commit();
+  }, [props.acceptAll, props.hidden, cyc.phase, cyc.picks, d, commit]);
 
   return (
     <li
       ref={ref}
+      hidden={props.hidden}
       data-decision-id={d.pendingId}
       data-focused={focused}
       onFocusCapture={onFocus}

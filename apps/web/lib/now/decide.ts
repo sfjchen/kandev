@@ -39,7 +39,7 @@ export type OptionPoints = { pros: string[]; cons: string[]; notes: string[] };
 
 const REC_LABEL = /\s*[([]\s*(recommended|rec|my pick|pick)\s*[)\]]\s*$/i;
 const REC_TEXT =
-  /\b(?:my pick|recommended|i recommend|i'd pick|rec)\s*(?:[-:–]|is)\s*["“]?([^\n."”]+)/i;
+  /\b(?:my pick|recommended|i recommend|i'd pick|rec)\s*(?:[-:–]|is)\s*["“]?([^\n"”]+)/i;
 
 /**
  * Returns an option label without its "(Recommended)" suffix.
@@ -66,16 +66,19 @@ export function recommendedOption(q: ClarificationQuestion, context = ""): strin
   return null;
 }
 
+const WHOLE = /^(?:$|[\s,;:!?)–-]|\.(?:\s|$))/;
+
 /**
  * Matches the text an agent wrote after "My pick -" to an option: an exact label first, then a label the text
- * starts with, longest first so "Ship now" beats "Ship".
+ * starts with as a whole phrase (followed by the end, a space, a comma, a colon, a dash or a sentence-ending period),
+ * longest first so "Ship now" beats "Ship" and "Node" never matches "Node.js".
  */
 function matchOption(opts: ClarificationOption[], named: string): ClarificationOption | null {
   const labels = opts.map((o) => ({ o, l: cleanLabel(o.label).toLowerCase() }));
   const exact = labels.find((x) => x.l === named);
   if (exact) return exact.o;
   const starts = labels
-    .filter((x) => x.l && named.startsWith(x.l))
+    .filter((x) => x.l && named.startsWith(x.l) && WHOLE.test(named.slice(x.l.length)))
     .sort((a, b) => b.l.length - a.l.length);
   return starts[0]?.o ?? null;
 }

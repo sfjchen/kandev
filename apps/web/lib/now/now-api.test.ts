@@ -20,10 +20,17 @@ describe("fetchNowTasks", () => {
   beforeEach(() => fetchJson.mockReset());
 
   it("requests successive pages in the body until has_next is false", async () => {
-    fetchJson.mockResolvedValueOnce(page(["a", "b"], true)).mockResolvedValueOnce(page(["c"], false));
+    fetchJson
+      .mockResolvedValueOnce(page(["a", "b"], true))
+      .mockResolvedValueOnce(page(["c"], false));
     const tasks = await fetchNowTasks("ws");
     expect(tasks.map((t) => t.id)).toEqual(["a", "b", "c"]);
-    const bodies = fetchJson.mock.calls.map((c) => JSON.parse((c[1] as { init: { body: string } }).init.body));
-    expect(bodies).toEqual([{ page: 1, page_size: 100 }, { page: 2, page_size: 100 }]);
+    const bodies = fetchJson.mock.calls.map((c) =>
+      JSON.parse((c[1] as { init: { body: string } }).init.body),
+    );
+    expect(bodies).toEqual([
+      { page: 1, page_size: 100 },
+      { page: 2, page_size: 100 },
+    ]);
   });
 });
