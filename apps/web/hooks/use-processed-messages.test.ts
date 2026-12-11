@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, onTestFinished } from "vitest";
+import { STORAGE_KEYS } from "@/lib/settings/constants";
 import { renderHook } from "@testing-library/react";
 import {
   sessionId as toSessionId,
@@ -162,6 +163,9 @@ it("places a local status row between turns without including it in persisted me
 });
 
 it("keeps a local status row between same-turn activity on both sides", () => {
+  // Shows every agent step, since grouping is under test, not the steps filter.
+  localStorage.setItem(STORAGE_KEYS.TOOL_STEPS, "all");
+  onTestFinished(() => localStorage.removeItem(STORAGE_KEYS.TOOL_STEPS));
   const firstTool = {
     ...makeMessage("tool-1", "tool_read"),
     turn_id: "turn-1",

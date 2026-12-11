@@ -1,18 +1,26 @@
 /**
  * Hides agent steps from the chat transcript by the "Agent steps" setting. "hide_successful" drops thinking and
- * completed tool calls. "hide_all" (replies only, the default) drops every finished step, including subagent runs
- * and context compaction notes. Both keep tool calls still pending or running (an approval waits on them), rich
- * output and a jump target, and drop the agent's text right before a hidden step, keeping each turn's last text,
- * which is its answer.
+ * every tool call that is not a failure, including ones still running, since most finish clean. "hide_all"
+ * (replies only, the default) drops every step, running or finished, including subagent runs and context
+ * compaction notes. Both keep a tool call waiting on a person's approval, rich output and a jump target. Agent
+ * text right before a hidden step is dropped, except a finished turn's last text, which is its answer. The running
+ * turn's trailing text waits until the turn ends or something visible follows it, so interim text never shows
+ * and then disappears.
  */
 import { useMemo } from "react";
 import { useDockviewStore } from "@/lib/state/dockview-store";
 import { useToolSteps, type ToolSteps } from "@/components/theme/appearance";
 import type { Message, MessageType } from "@/lib/types/http";
-import { isTerminalToolCallStatus, normalizeToolCallStatus } from "@/lib/utils/tool-call-status";
+import {
+  isAutomaticPermissionPresentation,
+  permissionPresentationFromMetadata,
+} from "@/lib/permissions/presentation";
+import { normalizeToolCallStatus } from "@/lib/utils/tool-call-status";
 import { isContextCompactionMessage, isRichOutputMessage, isSubagentMessage } from "./types";
 
-export type ToolStepsView = { mode: ToolSteps; keep: string | null };
+export type ToolStepsView = { mode: ToolSteps; keep: string | null; activeTurnId: string | null };
+
+type StepMetadata = { status?: string; tool_call_id?: string; permission_presentation?: unknown };
 
 const STEP_TYPES: ReadonlySet<MessageType> = new Set([
   "thinking",
@@ -23,6 +31,8 @@ const STEP_TYPES: ReadonlySet<MessageType> = new Set([
   "tool_search",
 ]);
 
+const RESOLVED_PERMISSION: ReadonlySet<string> = new Set(["approved", "denied", "cancelled"]);
+
 /**
  * Reports whether a message is the agent's prose rather than a step or a system message.
  */
@@ -31,43 +41,65 @@ function isAgentText(m: Message): boolean {
 }
 
 /**
- * Reports whether the setting hides a step: thinking always, a finished tool call when it completed or when
- * hiding all, and a finished subagent or compaction note only when hiding all. Rich output is a reply, never a step.
+ * Reports whether the setting hides a step. Thinking is always hidden. A call waiting on approval always shows.
+ * "hide_all" hides every other step. "hide_successful" keeps subagents, compaction notes, failures and
+ * cancellations, and hides the rest, running calls included, so a clean call never shows only to vanish.
  */
-function hidesStep(m: Message, mode: ToolSteps): boolean {
+function hidesStep(m: Message, mode: ToolSteps, awaiting: ReadonlySet<string>): boolean {
   if (!STEP_TYPES.has(m.type) || isRichOutputMessage(m)) return false;
   if (m.type === "thinking") return true;
-  const status = (m.metadata as { status?: string } | undefined)?.status;
-  if (isSubagentMessage(m) || isContextCompactionMessage(m)) {
-    return mode === "hide_all" && (status === undefined || isTerminalToolCallStatus(status));
-  }
-  if (!isTerminalToolCallStatus(status)) return false;
-  return mode === "hide_all" || normalizeToolCallStatus(status) === "complete";
+  const meta = m.metadata as StepMetadata | undefined;
+  if (meta?.tool_call_id && awaiting.has(meta.tool_call_id)) return false;
+  if (mode === "hide_all") return true;
+  if (isSubagentMessage(m) || isContextCompactionMessage(m)) return false;
+  const status = normalizeToolCallStatus(meta?.status);
+  return status !== "error" && status !== "cancelled";
 }
 
 /**
- * Returns the messages the chat shows under the setting. "all" returns the same array.
+ * Returns the tool call id a permission request still waits on a person to answer, or none.
  */
-export function filterToolSteps(messages: Message[], { mode, keep }: ToolStepsView): Message[] {
+function awaitedToolCallId(m: Message): string[] {
+  const meta = m.metadata as StepMetadata | undefined;
+  if (m.type !== "permission_request" || !meta?.tool_call_id) return [];
+  if (RESOLVED_PERMISSION.has(meta.status ?? "")) return [];
+  if (isAutomaticPermissionPresentation(permissionPresentationFromMetadata(meta))) return [];
+  return [meta.tool_call_id];
+}
+
+/**
+ * Returns the messages the chat shows under the setting. "all" returns the same array. `sessionMessages` holds
+ * the session's permission requests, which mark the tool calls waiting on a person.
+ */
+export function filterToolSteps(
+  messages: Message[],
+  { mode, keep, activeTurnId }: ToolStepsView,
+  sessionMessages: Message[] = messages,
+): Message[] {
   if (mode === "all") return messages;
+  const awaiting = new Set(sessionMessages.flatMap(awaitedToolCallId));
   const hidden = new Set(
-    messages.filter((m) => m.id !== keep && hidesStep(m, mode)).map((m) => m.id),
+    messages.filter((m) => m.id !== keep && hidesStep(m, mode, awaiting)).map((m) => m.id),
   );
   const lastText = new Map<string, string>();
   for (const m of messages) if (m.turn_id && isAgentText(m)) lastText.set(m.turn_id, m.id);
-  messages.forEach((m, i) => {
-    if (!m.turn_id || m.id === keep || !isAgentText(m) || lastText.get(m.turn_id) === m.id) return;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (!m.turn_id || m.id === keep || !isAgentText(m)) continue;
+    const active = m.turn_id === activeTurnId;
+    if (!active && lastText.get(m.turn_id) === m.id) continue;
     const next = messages.slice(i + 1).find((n) => n.turn_id === m.turn_id);
-    if (next && hidden.has(next.id)) hidden.add(m.id);
-  });
+    if (next ? hidden.has(next.id) : active) hidden.add(m.id);
+  }
   return hidden.size ? messages.filter((m) => !hidden.has(m.id)) : messages;
 }
 
 /**
- * Returns the stored setting and the message a transcript jump is heading to, which stays visible.
+ * Returns the stored setting, the message a transcript jump is heading to, which stays visible, and the session's
+ * running turn, whose latest text waits until the turn ends.
  */
-export function useToolStepsView(): ToolStepsView {
+export function useToolStepsView(activeTurnId: string | null): ToolStepsView {
   const [mode] = useToolSteps();
   const keep = useDockviewStore((s) => s.scrollTarget?.messageId ?? null);
-  return useMemo(() => ({ mode, keep }), [mode, keep]);
+  return useMemo(() => ({ mode, keep, activeTurnId }), [mode, keep, activeTurnId]);
 }
