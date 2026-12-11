@@ -570,11 +570,12 @@ function useTopbarZones(measured: boolean) {
 /**
  * Pads the top bar by the safe-area inset and paints it. Home Screen web apps on iPhone draw under the status bar
  * (viewport-fit=cover), so without it the bar's buttons sit behind the clock and the status bar's blur. The inset is
- * 0 in browser tabs and on desktop, so nothing moves there. Same pattern as the mobile task top bar.
+ * 0 in browser tabs and on desktop, so nothing moves there. Same pattern as the mobile task top bar; see
+ * --app-top-inset in globals.css for the extra gap under the iOS 26 status bar blur.
  */
 function TopbarSafeArea({ children }: { children: ReactNode }) {
   return (
-    <div className="shrink-0 bg-background" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
+    <div className="shrink-0 bg-background" style={{ paddingTop: "var(--app-top-inset)" }}>
       {children}
     </div>
   );

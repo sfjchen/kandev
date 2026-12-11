@@ -207,7 +207,7 @@ export function PeekSheet(p: PeekProps & { open: boolean; onClose: () => void })
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full max-w-none overflow-y-auto p-4 pt-[max(1rem,env(safe-area-inset-top))] data-[side=right]:sm:max-w-xl"
+        className="w-full max-w-none overflow-y-auto p-4 pt-[max(1rem,var(--app-top-inset))] data-[side=right]:sm:max-w-xl"
       >
         <SheetTitle className="sr-only">{t("peek")}</SheetTitle>
         <NowPeek {...p} />
