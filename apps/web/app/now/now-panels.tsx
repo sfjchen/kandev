@@ -1,0 +1,281 @@
+/**
+ * The Now screen's decision dashboard parts: the stat tiles across the top, the Decide band of decision cards with
+ * its "Accept all agent picks" button, the count of decisions made today, and the join of the cards with the task
+ * feed.
+ */
+import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { IconChecks } from "@tabler/icons-react";
+import { Button } from "@kandev/ui/button";
+import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
+import { decisionNavId, fullyRecommended, type Decision } from "@/lib/now/decide";
+import type { ClarificationAnswer } from "@/lib/types/http";
+import { cn } from "@/lib/utils";
+import { shortAge, type buildNowFeed, type NowItem, type NowTask } from "@/lib/now/now-feed";
+import { DecisionCard } from "./decision-card";
+
+/**
+ * Returns today's local date as YYYY-MM-DD, the key of the decided-today counter.
+ */
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Counts the decisions sent from Now today, kept per day in localStorage, and returns the count with an increment.
+ */
+export function useDecidedToday(): [number, () => void] {
+  const key = `kandev.now.decided.${today()}`;
+  const [n, setN] = useState(() => getLocalStorage<number>(key, 0));
+  const bump = useCallback(() => {
+    const next = getLocalStorage<number>(key, 0) + 1;
+    setLocalStorage(key, next);
+    setN(next);
+  }, [key]);
+  return [n, bump];
+}
+
+export type Tile = { id: string; label: string; value: string; hint?: string; tone?: string };
+
+/**
+ * Renders the stat tiles; each scrolls to its band when it has one.
+ */
+export function StatTiles({ tiles }: { tiles: Tile[] }) {
+  const go = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return (
+    <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+      {tiles.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => go(t.id)}
+          className="flex min-h-14 min-w-0 flex-col items-start justify-between rounded-xl border bg-card px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/40 sm:min-h-16 sm:px-3 sm:py-2"
+        >
+          <span className="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+            {t.label}
+          </span>
+          <span
+            className={cn("text-xl font-semibold tabular-nums leading-tight sm:text-2xl", t.tone)}
+          >
+            {t.value}
+          </span>
+          {t.hint && (
+            <span className="hidden max-w-full truncate text-[11px] text-muted-foreground sm:block">
+              {t.hint}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type BandProps = {
+  decisions: Decision[];
+  repoOf: (taskId: string) => string | null;
+  focusId: string | null;
+  now: number;
+  onSend: (
+    d: Decision,
+    answers: ClarificationAnswer[],
+    late: (a: ClarificationAnswer[]) => Promise<unknown>,
+  ) => Promise<void>;
+  onSkip: (d: Decision) => Promise<void>;
+  onSent: () => void;
+  onFocus: (id: string) => void;
+  onOpen: (d: Decision) => void;
+};
+
+/**
+ * Renders a bulk button that asks once, inline, before it acts on every row it counts. Hidden below 2 rows, where
+ * the row's own button is as fast.
+ */
+export function ConfirmAll({
+  count,
+  label,
+  ask,
+  confirm,
+  onConfirm,
+}: {
+  count: number;
+  label: string;
+  ask: string;
+  confirm: string;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation("now");
+  const [asking, setAsking] = useState(false);
+  if (count < 2) return null;
+  if (!asking)
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        className="ml-auto normal-case tracking-normal"
+        onClick={() => setAsking(true)}
+      >
+        <IconChecks /> {label}
+      </Button>
+    );
+  return (
+    <span className="ml-auto flex items-center gap-1 normal-case tracking-normal">
+      <span className="text-xs font-normal text-muted-foreground">{ask}</span>
+      <Button
+        size="sm"
+        onClick={() => {
+          setAsking(false);
+          onConfirm();
+        }}
+      >
+        {confirm}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+        {t("cancel")}
+      </Button>
+    </span>
+  );
+}
+
+/**
+ * Offers to move every finished task the user has already read to Done, the usual end of a review.
+ */
+export function ReadDoneAll({
+  items,
+  onDone,
+}: {
+  items: NowItem[];
+  onDone: (items: NowItem[]) => void;
+}) {
+  const { t } = useTranslation("now");
+  const read = items.filter((i) => !i.unread);
+  return (
+    <ConfirmAll
+      count={read.length}
+      label={t("doneRead", { count: read.length })}
+      ask={t("doneReadAsk", { count: read.length })}
+      confirm={t("doneConfirm")}
+      onConfirm={() => onDone(read)}
+    />
+  );
+}
+
+/**
+ * Renders the Decide band: 1 card per pending question bundle, oldest first, under a header with the count and the
+ * bulk accept.
+ */
+export function DecisionsBand(p: BandProps) {
+  const { t } = useTranslation("now");
+  const [acceptAll, setAcceptAll] = useState(0);
+  if (p.decisions.length === 0) return null;
+  const withPicks = p.decisions.filter(fullyRecommended).length;
+  return (
+    <section id="now-decide" className="scroll-mt-4 space-y-2">
+      <h2 className="flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="text-warning">{t("bandDecide")}</span>
+        <span className="tabular-nums">{p.decisions.length}</span>
+        <ConfirmAll
+          count={withPicks}
+          label={t("acceptAll", { count: withPicks })}
+          ask={t("acceptAllAsk", { count: withPicks })}
+          confirm={t("send")}
+          onConfirm={() => setAcceptAll((n) => n + 1)}
+        />
+      </h2>
+      <ul className="space-y-3">
+        {p.decisions.map((d) => (
+          <DecisionCard
+            key={d.pendingId}
+            decision={d}
+            repoName={p.repoOf(d.taskId)}
+            focused={p.focusId === decisionNavId(d.pendingId)}
+            now={p.now}
+            acceptAll={acceptAll}
+            onSend={(answers, late) => p.onSend(d, answers, late)}
+            onSkip={() => p.onSkip(d)}
+            onSent={p.onSent}
+            onFocus={() => p.onFocus(decisionNavId(d.pendingId))}
+            onOpen={() => p.onOpen(d)}
+          />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** 1 focusable entry: a decision card ("d:" + pending id, item null) or a task row. */
+export type NavEntry = { id: string; item: NowItem | null };
+
+/**
+ * Drops needs-you rows whose question already has a decision card.
+ */
+export function uncovered(needs: NowItem[], decisions: Decision[]): NowItem[] {
+  const asked = new Set(decisions.map((d) => d.taskId));
+  return needs.filter((i) => !(i.reason === "question" && asked.has(i.task.id)));
+}
+
+/**
+ * Joins the decision cards with the task feed: filters cards by project, drops needs-you rows a card already covers,
+ * and lists every focusable entry in screen order.
+ */
+export function useDecideView(
+  decisions: Decision[],
+  view: ReturnType<typeof buildNowFeed>,
+  review: NowItem[],
+  tasks: NowTask[],
+  repoFilter: string | null,
+) {
+  const repoOfTask = useMemo(
+    () => new Map(tasks.map((t) => [t.id, t.repositories?.[0]?.repository_id ?? null])),
+    [tasks],
+  );
+  const cards = useMemo(
+    () =>
+      repoFilter ? decisions.filter((d) => repoOfTask.get(d.taskId) === repoFilter) : decisions,
+    [decisions, repoFilter, repoOfTask],
+  );
+  const needs = useMemo(() => uncovered(view.needs, decisions), [decisions, view.needs]);
+  const flat = useMemo(() => [...needs, ...review, ...view.running], [needs, review, view.running]);
+  const nav = useMemo<NavEntry[]>(
+    () => [
+      ...cards.map((d) => ({ id: decisionNavId(d.pendingId), item: null })),
+      ...flat.map((i) => ({ id: i.task.id, item: i })),
+    ],
+    [cards, flat],
+  );
+  return { cards, needs, flat, nav, repoOfTask };
+}
+
+/**
+ * Builds the stat tiles: what to decide, what to review, what runs, and how many decisions went out today.
+ */
+export function useTiles(
+  cards: Decision[],
+  needs: NowItem[],
+  view: ReturnType<typeof buildNowFeed>,
+  decided: number,
+  now: number,
+): Tile[] {
+  const { t } = useTranslation("now");
+  const waits = [...cards.map((d) => d.createdAt), ...needs.map((i) => i.since)].sort();
+  const unread = view.review.filter((i) => i.unread).length;
+  return [
+    {
+      id: "now-decide",
+      label: t("tileDecide"),
+      value: String(cards.length + needs.length),
+      hint: waits[0] ? t("tileOldest", { age: shortAge(waits[0], now) }) : t("tileNone"),
+      tone: cards.length + needs.length > 0 ? "text-warning" : "text-success",
+    },
+    {
+      id: "now-review",
+      label: t("tileReview"),
+      value: String(view.review.length),
+      hint: t("tileUnread", { count: unread }),
+      tone: "text-info",
+    },
+    { id: "now-running", label: t("tileRunning"), value: String(view.running.length) },
+    { id: "now-decide", label: t("tileDecided"), value: String(decided), hint: t("tileToday") },
+  ];
+}

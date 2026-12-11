@@ -15,6 +15,8 @@ export type NowTask = {
   updated_at: string;
   created_at?: string;
   primary_session_id?: string | null;
+  /** The agent profile's display name, e.g. "Opus · sp (Stanford personal)". */
+  primary_agent_name?: string | null;
   primary_session_state?: TaskSessionState | null;
   primary_session_pending_action?: TaskPendingAction | null;
   task_pending_action?: TaskPendingAction | null;

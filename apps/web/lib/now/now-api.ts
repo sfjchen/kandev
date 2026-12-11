@@ -1,5 +1,5 @@
 /**
- * API calls for the Now screen: reads every task with its live summary, the repository names,
+ * API calls for the Now screen: reads every task with its live summary, the repository names, an agent's last report,
  * and runs the 2 inline actions (send a reply, mark a task done).
  */
 import { fetchJson } from "@/lib/api/client";
@@ -23,9 +23,17 @@ const JSON_HEADERS = { "Content-Type": "application/json" };
 export async function fetchNowTasks(workspaceId: string, signal?: AbortSignal): Promise<NowTask[]> {
   const tasks: NowTask[] = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await fetchJson<SidebarQueryPage>(`/api/v1/workspaces/${workspaceId}/sidebar/query`, {
-      init: { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ page, page_size: PAGE_SIZE }), signal },
-    });
+    const res = await fetchJson<SidebarQueryPage>(
+      `/api/v1/workspaces/${workspaceId}/sidebar/query`,
+      {
+        init: {
+          method: "POST",
+          headers: JSON_HEADERS,
+          body: JSON.stringify({ page, page_size: PAGE_SIZE }),
+          signal,
+        },
+      },
+    );
     for (const e of res.entries) if (e.kind === "task" && e.task) tasks.push(e.task);
     if (!res.has_next) break;
   }
@@ -35,7 +43,10 @@ export async function fetchNowTasks(workspaceId: string, signal?: AbortSignal): 
 /**
  * Reads the workspace's repositories as an id-to-name map.
  */
-export async function fetchRepoNames(workspaceId: string, signal?: AbortSignal): Promise<Map<string, string>> {
+export async function fetchRepoNames(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<Map<string, string>> {
   const res = await fetchJson<{ repositories: Array<{ id: string; name: string }> }>(
     `/api/v1/workspaces/${workspaceId}/repositories`,
     { init: { signal } },
@@ -54,7 +65,9 @@ async function doneStepId(workflowId: string): Promise<string> {
   const res = await fetchJson<{ steps?: WorkflowStep[] } | WorkflowStep[]>(
     `/api/v1/workflows/${workflowId}/workflow/steps`,
   );
-  const steps = (Array.isArray(res) ? res : (res.steps ?? [])).slice().sort((a, b) => a.position - b.position);
+  const steps = (Array.isArray(res) ? res : (res.steps ?? []))
+    .slice()
+    .sort((a, b) => a.position - b.position);
   const step = steps.find((s) => s.name.trim().toLowerCase() === "done") ?? steps[steps.length - 1];
   if (!step) throw new Error("This workflow has no steps");
   doneStepCache.set(workflowId, step.id);
@@ -82,9 +95,10 @@ export async function markTaskDone(task: NowTask): Promise<void> {
 export async function sendReply(task: NowTask, content: string): Promise<void> {
   const sessionId = task.primary_session_id;
   if (!sessionId) throw new Error("This task has no session to reply to");
-  const res = await fetchJson<{ session?: { queue_incarnation_id: string }; queue_incarnation_id?: string }>(
-    `/api/v1/task-sessions/${sessionId}`,
-  );
+  const res = await fetchJson<{
+    session?: { queue_incarnation_id: string };
+    queue_incarnation_id?: string;
+  }>(`/api/v1/task-sessions/${sessionId}`);
   const incarnation = res.session?.queue_incarnation_id ?? res.queue_incarnation_id;
   if (!incarnation) throw new Error("Could not read the session's queue");
   await queueMessage({
@@ -94,4 +108,23 @@ export async function sendReply(task: NowTask, content: string): Promise<void> {
     content,
     client_queue_id: generateUUID(),
   });
+}
+
+type MessagePage = { messages?: Array<{ author_type: string; type: string; content: string }> };
+
+/**
+ * Reads the agent's newest chat reply in a session (its final report when the task is in review), or "" when the
+ * last 30 messages hold none.
+ */
+export async function fetchLastReport(sessionId: string, signal?: AbortSignal): Promise<string> {
+  const res = await fetchJson<MessagePage>(
+    `/api/v1/task-sessions/${sessionId}/messages?limit=30&sort=desc`,
+    {
+      init: { signal },
+    },
+  );
+  const hit = (res.messages ?? []).find(
+    (m) => m.author_type === "agent" && m.type === "message" && m.content.trim(),
+  );
+  return hit?.content ?? "";
 }

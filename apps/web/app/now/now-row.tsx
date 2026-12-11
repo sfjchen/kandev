@@ -1,6 +1,6 @@
 /**
- * 1 row of the Now screen: status glyph, title, project chip, reason and preview, age, and the
- * inline Reply / Done / Open actions. On wider screens review and running rows render as a single compact line, so
+ * 1 row of the Now screen: status glyph, title, project chip, agent, reason and preview, age, the gist of a
+ * finished agent's report, and the inline Reply / Done / Open actions. On wider screens review and running rows render as a single compact line, so
  * a long review queue fits on 1 screen; on phones and for rows that need me the details go on a 2nd line.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -98,6 +98,8 @@ export function ProjectChip({ name }: { name: string }) {
 type RowProps = {
   item: NowItem;
   repoName: string | null;
+  /** The gist of the agent's final report, shown under a review row. */
+  gist: string | null;
   focused: boolean;
   replyOpen: boolean;
   now: number;
@@ -249,11 +251,14 @@ function RowMeta({
   repoName,
   look,
   now,
+  hidePreview = false,
 }: {
   item: NowItem;
   repoName: string | null;
   look: ReasonLook;
   now: number;
+  /** Drops the preview when the report gist below says more. */
+  hidePreview?: boolean;
 }) {
   return (
     <>
@@ -264,10 +269,17 @@ function RowMeta({
         {shortAge(item.since, now)}
       </span>
       {repoName && <ProjectChip name={repoName} />}
+      {item.task.primary_agent_name && (
+        <span className="shrink-0 text-[11px] text-muted-foreground">
+          {item.task.primary_agent_name.replace(/\s*\(.*\)$/, "")}
+        </span>
+      )}
       {item.bucket === "needs" && (
         <span className={cn("shrink-0 text-[11px] font-medium", look.tone)}>{look.label}</span>
       )}
-      <span className="min-w-0 truncate text-xs text-muted-foreground">{item.preview}</span>
+      {!hidePreview && (
+        <span className="min-w-0 truncate text-xs text-muted-foreground">{item.preview}</span>
+      )}
     </>
   );
 }
@@ -293,16 +305,68 @@ function SwipeHint({ side }: { side: "left" | "right" }) {
 }
 
 /**
+ * Renders a row's title, its details line and, for a finished task, the gist of the agent's report.
+ */
+function RowText({
+  item,
+  repoName,
+  look,
+  now,
+  gist,
+  compact,
+}: {
+  item: NowItem;
+  repoName: string | null;
+  look: ReasonLook;
+  now: number;
+  gist: string | null;
+  compact: boolean;
+}) {
+  const { t } = useTranslation("now");
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="flex items-baseline gap-2">
+        <span
+          className={cn(
+            "line-clamp-2 text-sm sm:line-clamp-1 sm:break-all",
+            item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium",
+          )}
+        >
+          {item.task.title}
+        </span>
+        {item.unread && (
+          <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />
+        )}
+        {compact && (
+          <span className="hidden min-w-0 shrink-[3] items-baseline gap-2 sm:flex">
+            <RowMeta item={item} repoName={repoName} look={look} now={now} />
+          </span>
+        )}
+      </div>
+      <div className={cn("mt-0.5 flex min-w-0 items-center gap-2", compact && "sm:hidden")}>
+        <RowMeta
+          item={item}
+          repoName={repoName}
+          look={look}
+          now={now}
+          hidePreview={Boolean(gist) && !item.task.status_summary?.git?.changed_files}
+        />
+      </div>
+      {gist && <p className="mt-1 line-clamp-2 text-xs text-foreground/80">{gist}</p>}
+    </div>
+  );
+}
+
+/**
  * Renders 1 Now row; review and running items use a single dense line from the sm breakpoint up, and every row uses
  * title plus a details line on phones, where 1 line leaves no room for the title. On touch, swiping left dismisses
  * the row and swiping right marks a review done, the same as its buttons.
  */
 export function NowRow(props: RowProps) {
-  const { t } = useTranslation("now");
   const { item, repoName, focused, replyOpen, now, onFocus } = props;
   const look = LOOK[item.reason ?? "review"];
   const Icon = look.icon;
-  const compact = item.bucket !== "needs";
+  const compact = item.bucket !== "needs" && !props.gist;
   const canDone = item.bucket === "review";
   const swipe = useSwipeRow({
     onLeft: props.onDismiss,
@@ -343,29 +407,14 @@ export function NowRow(props: RowProps) {
               look.spin && "motion-safe:animate-spin",
             )}
           />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-2">
-              <span
-                className={cn(
-                  "line-clamp-2 text-sm sm:line-clamp-1 sm:break-all",
-                  item.unread || item.bucket === "needs" ? "font-semibold" : "font-medium",
-                )}
-              >
-                {item.task.title}
-              </span>
-              {item.unread && (
-                <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />
-              )}
-              {compact && (
-                <span className="hidden min-w-0 shrink-[3] items-baseline gap-2 sm:flex">
-                  <RowMeta item={item} repoName={repoName} look={look} now={now} />
-                </span>
-              )}
-            </div>
-            <div className={cn("mt-0.5 flex min-w-0 items-center gap-2", compact && "sm:hidden")}>
-              <RowMeta item={item} repoName={repoName} look={look} now={now} />
-            </div>
-          </div>
+          <RowText
+            item={item}
+            repoName={repoName}
+            look={look}
+            now={now}
+            gist={props.gist}
+            compact={compact}
+          />
         </TaskLink>
         <RowActions {...props} />
       </div>

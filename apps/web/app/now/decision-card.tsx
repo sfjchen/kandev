@@ -1,0 +1,451 @@
+/**
+ * 1 decision card on the Now screen: an agent's pending question laid out like a decision page, with the agent's
+ * pick marked and pre-selected, each option's pros and cons, and 1 button that sends the pick. A sent pick waits 5 s
+ * with Undo before it leaves, so a slip costs nothing. When focused, 1-9 pick an option, Enter sends, s skips, u
+ * undoes and o opens the task.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  IconArrowBackUp,
+  IconCheck,
+  IconExternalLink,
+  IconLoader2,
+  IconMessageQuestion,
+  IconPlayerSkipForward,
+  IconPlugConnectedX,
+} from "@tabler/icons-react";
+import { Button } from "@kandev/ui/button";
+import { Input } from "@kandev/ui/input";
+import TaskLink from "@/components/routing/task-link";
+import { ClarificationMarkdown } from "@/components/task/chat/clarification-markdown";
+import { useLateClarificationMessage } from "@/hooks/use-late-clarification-message";
+import {
+  cleanLabel,
+  defaultPicks,
+  optionPoints,
+  toAnswers,
+  type Decision,
+  type DecisionQuestion,
+  type Picks,
+} from "@/lib/now/decide";
+import { shortAge } from "@/lib/now/now-feed";
+import type { ClarificationAnswer, ClarificationOption } from "@/lib/types/http";
+import { cn } from "@/lib/utils";
+import { ProjectChip } from "./now-row";
+
+/** How long a sent pick waits for Undo before it reaches the agent. */
+export const UNDO_MS = 5_000;
+
+type Phase = "idle" | "pending" | "sending" | "error";
+
+type CardProps = {
+  decision: Decision;
+  repoName: string | null;
+  focused: boolean;
+  now: number;
+  /** Bumped by "Accept all picks"; a card whose every question has a pick sends it. */
+  acceptAll: number;
+  onSend: (
+    answers: ClarificationAnswer[],
+    late: (a: ClarificationAnswer[]) => Promise<unknown>,
+  ) => Promise<void>;
+  onSkip: () => Promise<void>;
+  onSent: () => void;
+  onFocus: () => void;
+  onOpen: () => void;
+};
+
+/**
+ * Renders 1 option as a tall button: number key, label, Pick badge, then pros, cons and notes.
+ */
+function OptionButton({
+  opt,
+  n,
+  rec,
+  selected,
+  onPick,
+}: {
+  opt: ClarificationOption;
+  n: number;
+  rec: boolean;
+  selected: boolean;
+  onPick: () => void;
+}) {
+  const { t } = useTranslation("now");
+  const pts = optionPoints(opt.description);
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      aria-pressed={selected}
+      className={cn(
+        "flex min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-left text-sm transition-[background-color,border-color,scale] duration-150 active:scale-[0.98] motion-reduce:transition-none",
+        selected
+          ? "border-primary bg-primary/10 ring-1 ring-primary"
+          : "border-border hover:bg-muted/50",
+      )}
+    >
+      <span className="flex items-baseline gap-2">
+        {n <= 9 && (
+          <kbd className="hidden font-mono text-[11px] text-muted-foreground sm:inline">{n}</kbd>
+        )}
+        <span className="font-medium">{cleanLabel(opt.label)}</span>
+        {rec && (
+          <span className="ml-auto shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
+            {t("agentPick")}
+          </span>
+        )}
+      </span>
+      {pts.pros.map((p) => (
+        <span key={`+${p}`} className="text-xs text-success">
+          + {p}
+        </span>
+      ))}
+      {pts.cons.map((p) => (
+        <span key={`-${p}`} className="text-xs text-warning">
+          − {p}
+        </span>
+      ))}
+      {pts.notes.map((p) => (
+        <span key={`.${p}`} className="text-xs text-muted-foreground">
+          {p}
+        </span>
+      ))}
+    </button>
+  );
+}
+
+/**
+ * Renders 1 question: its prompt, the option grid and, when allowed, an "Other" field.
+ */
+function QuestionBlock({
+  dq,
+  pick,
+  multi,
+  onPick,
+}: {
+  dq: DecisionQuestion;
+  pick: Picks[string] | undefined;
+  multi: boolean;
+  onPick: (p: Picks[string]) => void;
+}) {
+  const { t } = useTranslation("now");
+  const q = dq.question;
+  return (
+    <div className="space-y-2">
+      {multi && q.title && (
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          {q.title}
+        </p>
+      )}
+      <div className="text-sm">
+        <ClarificationMarkdown variant="block">{q.prompt}</ClarificationMarkdown>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {q.options.map((o, i) => (
+          <OptionButton
+            key={o.option_id}
+            opt={o}
+            n={i + 1}
+            rec={dq.rec === o.option_id}
+            selected={!pick?.text?.trim() && pick?.option === o.option_id}
+            onPick={() => onPick({ option: o.option_id })}
+          />
+        ))}
+      </div>
+      {q.allow_custom_text !== false && (
+        <Input
+          value={pick?.text ?? ""}
+          onChange={(e) => onPick({ ...pick, text: e.target.value })}
+          onKeyDown={(e) => e.stopPropagation()}
+          placeholder={t("otherAnswer")}
+          aria-label={t("otherAnswer")}
+          className="h-9 text-base sm:text-sm"
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Holds a card's picks and its send cycle: commit starts the Undo countdown, undo cancels it, and leaving the page
+ * mid-countdown sends at once so a pick is never lost.
+ */
+function useSendCycle(d: Decision, onSend: CardProps["onSend"], onSent: () => void) {
+  const [picks, setPicks] = useState<Picks>(() => defaultPicks(d));
+  const [phase, setPhase] = useState<Phase>("idle");
+  const late = useLateClarificationMessage(d.messages[0]);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fire = useRef<() => void>(() => {});
+  const answers = toAnswers(d, picks);
+
+  fire.current = () => {
+    timer.current = null;
+    if (!answers) return;
+    setPhase("sending");
+    onSend(answers, (a) => late.send({ messages: d.messages, answers: a })).then(onSent, () =>
+      setPhase("error"),
+    );
+  };
+  const commit = useCallback(() => {
+    if (!answers || timer.current) return;
+    setPhase("pending");
+    timer.current = setTimeout(() => fire.current(), UNDO_MS);
+  }, [answers]);
+  const undo = useCallback(() => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    setPhase("idle");
+  }, []);
+  useEffect(
+    () => () => {
+      if (!timer.current) return;
+      clearTimeout(timer.current);
+      fire.current();
+    },
+    [],
+  );
+  return { picks, setPicks, phase, setPhase, ready: answers !== null, commit, undo };
+}
+
+/**
+ * Binds the focused card's keys: 1-9 pick an option of the first question without a pick (or the last question),
+ * Enter sends, u undoes, s skips and o opens the task.
+ */
+function useCardKeys(
+  focused: boolean,
+  d: Decision,
+  acts: {
+    pickNth: (q: number, n: number) => void;
+    commit: () => void;
+    undo: () => void;
+    skip: () => void;
+    open: () => void;
+  },
+  picks: Picks,
+) {
+  useEffect(() => {
+    if (!focused) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (
+        el?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")
+      )
+        return;
+      if (e.key === "Enter" && el?.closest("button, a")) return;
+      const open = d.questions.findIndex((q) => !picks[q.question.id]);
+      const qi = open >= 0 ? open : d.questions.length - 1;
+      const keys: Record<string, () => void> = {
+        Enter: acts.commit,
+        u: acts.undo,
+        s: acts.skip,
+        o: acts.open,
+      };
+      const act = /^[1-9]$/.test(e.key) ? () => acts.pickNth(qi, Number(e.key) - 1) : keys[e.key];
+      if (!act) return;
+      e.preventDefault();
+      act();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focused, d, acts, picks]);
+}
+
+/**
+ * Shows the 1-line state that replaces a card while its pick waits for Undo, sends, or failed.
+ */
+function PhaseLine({
+  phase,
+  label,
+  onUndo,
+  onRetry,
+}: {
+  phase: Phase;
+  label: string;
+  onUndo: () => void;
+  onRetry: () => void;
+}) {
+  const { t } = useTranslation("now");
+  if (phase === "pending")
+    return (
+      <div className="flex items-center gap-2 text-sm">
+        <span className="relative h-1 w-16 overflow-hidden rounded-full bg-muted">
+          <span className="absolute inset-y-0 left-0 w-full origin-left animate-drain bg-primary motion-reduce:animate-none" />
+        </span>
+        <span className="min-w-0 flex-1 truncate">{t("sendingPick", { label })}</span>
+        <Button size="sm" variant="outline" onClick={onUndo}>
+          <IconArrowBackUp /> {t("undo")}{" "}
+          <kbd className="hidden font-mono text-[11px] opacity-60 sm:inline">u</kbd>
+        </Button>
+      </div>
+    );
+  if (phase === "sending")
+    return (
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <IconLoader2 className="size-4 motion-safe:animate-spin" /> {t("sendingNow", { label })}
+      </div>
+    );
+  return (
+    <div className="flex items-center gap-2 text-sm text-destructive">
+      <span className="flex-1">{t("sendFailed")}</span>
+      <Button size="sm" variant="outline" onClick={onRetry}>
+        {t("retry")}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Names the picks for the Undo line, e.g. "Got it" or "Got it, Ship now".
+ */
+function pickSummary(d: Decision, picks: Picks): string {
+  return d.questions
+    .map(({ question: q }) => {
+      const p = picks[q.id];
+      return (
+        p?.text?.trim() || cleanLabel(q.options.find((o) => o.option_id === p?.option)?.label ?? "")
+      );
+    })
+    .filter(Boolean)
+    .join(", ");
+}
+
+/**
+ * Renders the card header: icon, task title, project, age and an offline tag when the agent dropped off.
+ */
+function CardHeader({ d, repoName, now }: { d: Decision; repoName: string | null; now: number }) {
+  const { t } = useTranslation("now");
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <IconMessageQuestion aria-hidden className="size-4 shrink-0 text-warning" />
+      <TaskLink taskId={d.taskId} className="min-w-0 font-semibold hover:underline">
+        {d.title}
+      </TaskLink>
+      {repoName && <ProjectChip name={repoName} />}
+      <span
+        className="text-[11px] tabular-nums text-muted-foreground"
+        title={new Date(d.createdAt).toLocaleString()}
+      >
+        {t("waiting", { age: shortAge(d.createdAt, now) })}
+      </span>
+      {d.questions.length > 1 && (
+        <span className="text-[11px] text-muted-foreground">
+          {t("questionCount", { count: d.questions.length })}
+        </span>
+      )}
+      {d.detached && (
+        <span
+          className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
+          title={t("detachedHint")}
+        >
+          <IconPlugConnectedX className="size-3" /> {t("detached")}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders the decision card.
+ */
+export function DecisionCard(props: CardProps) {
+  const { t } = useTranslation("now");
+  const { decision: d, focused, onFocus } = props;
+  const cyc = useSendCycle(d, props.onSend, props.onSent);
+  const { setPicks, commit, undo, setPhase } = cyc;
+  const idle = cyc.phase === "idle";
+  const skip = useCallback(() => {
+    if (!idle) return;
+    setPhase("sending");
+    props.onSkip().then(props.onSent, () => setPhase("error"));
+  }, [props, setPhase, idle]);
+  const pickNth = useCallback(
+    (qi: number, n: number) => {
+      if (!idle) return;
+      const q = d.questions[qi]?.question;
+      const o = q?.options[n];
+      if (q && o) setPicks((cur) => ({ ...cur, [q.id]: { option: o.option_id } }));
+    },
+    [d, setPicks, idle],
+  );
+  const acts = useMemo(
+    () => ({ pickNth, commit, undo, skip, open: props.onOpen }),
+    [pickNth, commit, undo, skip, props.onOpen],
+  );
+  useCardKeys(focused && cyc.phase !== "sending", d, acts, cyc.picks);
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (focused) ref.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focused]);
+  const last = useRef(props.acceptAll);
+  useEffect(() => {
+    if (props.acceptAll === last.current) return;
+    last.current = props.acceptAll;
+    if (cyc.phase === "idle" && d.questions.every((q) => q.rec)) commit();
+  }, [props.acceptAll, cyc.phase, d, commit]);
+
+  return (
+    <li
+      ref={ref}
+      data-decision-id={d.pendingId}
+      data-focused={focused}
+      onFocusCapture={onFocus}
+      onPointerDown={onFocus}
+      className={cn(
+        "rounded-xl border bg-card p-3 shadow-xs transition-colors duration-150 sm:p-4 motion-safe:animate-in motion-safe:fade-in-0",
+        focused ? "border-foreground/25" : "border-border",
+      )}
+    >
+      <CardHeader d={d} repoName={props.repoName} now={props.now} />
+      {cyc.phase !== "idle" ? (
+        <div className="mt-3">
+          <PhaseLine
+            phase={cyc.phase}
+            label={pickSummary(d, cyc.picks)}
+            onUndo={undo}
+            onRetry={() => setPhase("idle")}
+          />
+        </div>
+      ) : (
+        <>
+          {d.context && (
+            <div className="mt-2 line-clamp-4 text-[13px] text-muted-foreground">
+              <ClarificationMarkdown variant="context">{d.context}</ClarificationMarkdown>
+            </div>
+          )}
+          <div className="mt-3 space-y-4">
+            {d.questions.map((dq) => (
+              <QuestionBlock
+                key={dq.question.id}
+                dq={dq}
+                multi={d.questions.length > 1}
+                pick={cyc.picks[dq.question.id]}
+                onPick={(p) => setPicks((cur) => ({ ...cur, [dq.question.id]: p }))}
+              />
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button onClick={commit} disabled={!cyc.ready} className="min-h-9">
+              <IconCheck /> {t("sendPick")}{" "}
+              <kbd className="hidden font-mono text-[11px] opacity-70 sm:inline">↵</kbd>
+            </Button>
+            <Button variant="ghost" onClick={skip} title={t("skipHint")}>
+              <IconPlayerSkipForward /> {t("skip")}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={props.onOpen}
+              className="ml-auto"
+              title={t("openHint")}
+            >
+              <IconExternalLink /> {t("open")}
+            </Button>
+          </div>
+        </>
+      )}
+    </li>
+  );
+}
