@@ -5,7 +5,7 @@
  */
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconChecks } from "@tabler/icons-react";
+import { IconChecks, IconCircleCheck } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import { decisionNavId, fullyRecommended, type Decision } from "@/lib/now/decide";
@@ -73,7 +73,10 @@ export function StatTiles({ tiles }: { tiles: Tile[] }) {
 }
 
 type BandProps = {
+  /** Every pending decision; cards outside the project filter stay mounted but hidden, so an Undo countdown keeps
+   * running when the filter changes. */
   decisions: Decision[];
+  shown: Set<string>;
   repoOf: (taskId: string) => string | null;
   focusId: string | null;
   now: number;
@@ -149,7 +152,8 @@ export function ReadDoneAll({
   onDone: (items: NowItem[]) => void;
 }) {
   const { t } = useTranslation("now");
-  const read = items.filter((i) => !i.unread);
+  // Read means the task sits in Review with a summary that lists no unread session.
+  const read = items.filter((i) => i.task.state === "REVIEW" && i.task.status_summary && !i.unread);
   return (
     <ConfirmAll
       count={read.length}
@@ -162,19 +166,34 @@ export function ReadDoneAll({
 }
 
 /**
+ * Shows the calm empty state that replaces the needs-you band when nothing waits on the user.
+ */
+export function AllClear({ running }: { running: number }) {
+  const { t } = useTranslation("now");
+  return (
+    <div className="flex items-center gap-2 rounded-md px-3 py-3 text-sm text-muted-foreground">
+      <IconCircleCheck className="size-4 text-success" aria-hidden />
+      <span>
+        {running > 0 ? t("nothingNeedsYouRunning", { count: running }) : t("nothingNeedsYou")}
+      </span>
+    </div>
+  );
+}
+
+/**
  * Renders the Decide band: 1 card per pending question bundle, oldest first, under a header with the count and the
- * bulk accept.
+ * bulk accept, which reaches only the cards the filter shows.
  */
 export function DecisionsBand(p: BandProps) {
   const { t } = useTranslation("now");
   const [acceptAll, setAcceptAll] = useState(0);
-  if (p.decisions.length === 0) return null;
-  const withPicks = p.decisions.filter(fullyRecommended).length;
+  const shown = p.decisions.filter((d) => p.shown.has(d.pendingId));
+  const withPicks = shown.filter(fullyRecommended).length;
   return (
-    <section id="now-decide" className="scroll-mt-4 space-y-2">
+    <section id="now-decide" hidden={shown.length === 0} className="scroll-mt-4 space-y-2">
       <h2 className="flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
         <span className="text-warning">{t("bandDecide")}</span>
-        <span className="tabular-nums">{p.decisions.length}</span>
+        <span className="tabular-nums">{shown.length}</span>
         <ConfirmAll
           count={withPicks}
           label={t("acceptAll", { count: withPicks })}
@@ -188,6 +207,7 @@ export function DecisionsBand(p: BandProps) {
           <DecisionCard
             key={d.pendingId}
             decision={d}
+            hidden={!p.shown.has(d.pendingId)}
             repoName={p.repoOf(d.taskId)}
             focused={p.focusId === decisionNavId(d.pendingId)}
             now={p.now}
@@ -244,7 +264,8 @@ export function useDecideView(
     ],
     [cards, flat],
   );
-  return { cards, needs, flat, nav, repoOfTask };
+  const shown = useMemo(() => new Set(cards.map((d) => d.pendingId)), [cards]);
+  return { cards, shown, needs, flat, nav, repoOfTask };
 }
 
 /**

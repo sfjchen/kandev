@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconChevronDown, IconCircleCheck, IconLayoutKanban } from "@tabler/icons-react";
+import { IconChevronDown, IconLayoutKanban } from "@tabler/icons-react";
 import { Button } from "@kandev/ui/button";
 import { Skeleton } from "@kandev/ui/skeleton";
 import { PageShell } from "@/components/page-shell";
@@ -30,6 +30,7 @@ import { pendingCounts, pendingLine, type StuckJob } from "@/lib/now/pending";
 import { cn } from "@/lib/utils";
 import { NowRow, projectHue } from "./now-row";
 import {
+  AllClear,
   DecisionsBand,
   ReadDoneAll,
   StatTiles,
@@ -120,11 +121,16 @@ function useNowKeys({
       const cur = items[focus]?.item;
       // A focused decision card owns every key but moving and the board.
       if (!cur && !MOVE_KEYS.has(e.key)) return;
+      // Moving drops DOM focus too, so Enter cannot press a button on the row left behind.
+      const move = (i: number) => {
+        (document.activeElement as HTMLElement | null)?.blur();
+        setFocus(Math.min(items.length - 1, Math.max(0, i)));
+      };
       const acts: Record<string, () => void> = {
-        j: () => setFocus(Math.min(items.length - 1, focus + 1)),
-        ArrowDown: () => setFocus(Math.min(items.length - 1, focus + 1)),
-        k: () => setFocus(Math.max(0, focus - 1)),
-        ArrowUp: () => setFocus(Math.max(0, focus - 1)),
+        j: () => move(focus + 1),
+        ArrowDown: () => move(focus + 1),
+        k: () => move(focus - 1),
+        ArrowUp: () => move(focus - 1),
         Enter: () => cur && open(cur),
         o: () => cur && open(cur),
         r: () => cur && toggleReply(cur),
@@ -220,21 +226,6 @@ function Band({
       </h2>
       <ul className="space-y-0.5">{children}</ul>
     </section>
-  );
-}
-
-/**
- * Shows the calm empty state that replaces the needs-you band when nothing waits on the user.
- */
-function AllClear({ running }: { running: number }) {
-  const { t } = useTranslation("now");
-  return (
-    <div className="flex items-center gap-2 rounded-md px-3 py-3 text-sm text-muted-foreground">
-      <IconCircleCheck className="size-4 text-success" aria-hidden />
-      <span>
-        {running > 0 ? t("nothingNeedsYouRunning", { count: running }) : t("nothingNeedsYou")}
-      </span>
-    </div>
   );
 }
 
@@ -569,7 +560,8 @@ function NowView(v: ViewProps) {
                 <AllClear running={view.running.length} />
               )}
               <DecisionsBand
-                decisions={dv.cards}
+                decisions={v.dec.decisions}
+                shown={dv.shown}
                 repoOf={(id) => repoName(dv.repoOfTask.get(id))}
                 focusId={v.focusedId}
                 now={now}
