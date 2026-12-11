@@ -70,7 +70,7 @@ import type { CommandItem } from "@/lib/commands/types";
 import { requestNewTaskCreation } from "@/lib/desktop/new-task-request";
 
 const PAGE_LEVEL_MOBILE_FEEDBACK_STYLE = {
-  paddingTop: "calc(3.5rem + 1px + env(safe-area-inset-top, 0px))",
+  paddingTop: "calc(3.5rem + 1px + var(--app-top-inset))",
 } as const;
 
 export type TaskPageInnerProps = {
