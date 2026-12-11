@@ -202,12 +202,14 @@ export function NowPeek({ id, src, acts, now, onClose }: PeekProps) {
  */
 export function PeekSheet(p: PeekProps & { open: boolean; onClose: () => void }) {
   const { t } = useTranslation("now");
+  // The sheet closes when its entry leaves the queue (answered, done elsewhere) instead of showing an empty pane.
+  const live = peekFor(p.id, p.src, t) !== null;
   return (
-    <Sheet open={p.open} onOpenChange={(o) => !o && p.onClose()}>
+    <Sheet open={p.open && live} onOpenChange={(o) => !o && p.onClose()}>
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full max-w-none overflow-y-auto p-4 pt-[max(1rem,var(--app-top-inset))] data-[side=right]:sm:max-w-xl"
+        className="overflow-y-auto p-4 pt-[max(1rem,var(--app-top-inset))] data-[side=right]:w-full data-[side=right]:max-w-none data-[side=right]:sm:max-w-xl"
       >
         <SheetTitle className="sr-only">{t("peek")}</SheetTitle>
         <NowPeek {...p} />

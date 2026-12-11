@@ -76,7 +76,8 @@ export function useNowFeed(): NowFeedState {
   wsRef.current = workspaceId;
 
   const load = useCallback(async () => {
-    if (!workspaceId) return;
+    // A load from a workspace the user has left (a late action's reload) must not abort the current one's.
+    if (!workspaceId || wsRef.current !== workspaceId) return;
     inFlight.current?.abort();
     const ctl = new AbortController();
     inFlight.current = ctl;

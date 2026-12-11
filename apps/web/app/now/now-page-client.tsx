@@ -46,6 +46,7 @@ import {
   type Tile,
 } from "./now-panels";
 import { QuotaStrip } from "./quota-strip";
+import { ownedElsewhere } from "@/lib/now/now-keys";
 import { NowPeek, PeekSheet, useExpanded, usePeekState, useWide } from "./now-peek";
 import { decisionNavId, type Decision } from "@/lib/now/decide";
 
@@ -121,13 +122,7 @@ function useNowKeys({
 }: KeyActions) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (
-        el?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")
-      )
-        return;
-      if (e.key === "Enter" && el?.closest("button, a")) return;
+      if (ownedElsewhere(e)) return;
       const cur = items[focus]?.item;
       // A focused decision card owns every key but moving and the board.
       if (!cur && !MOVE_KEYS.has(e.key)) return;

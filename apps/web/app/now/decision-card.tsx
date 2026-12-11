@@ -31,9 +31,14 @@ import {
   type Picks,
 } from "@/lib/now/decide";
 import { shortAge } from "@/lib/now/now-feed";
-import type { ClarificationAnswer, ClarificationOption } from "@/lib/types/http";
+import type {
+  ClarificationAnswer,
+  ClarificationOption,
+  ClarificationQuestion,
+} from "@/lib/types/http";
 import { cn } from "@/lib/utils";
 import { ProjectChip } from "./now-row";
+import { ownedElsewhere } from "@/lib/now/now-keys";
 
 /** How long a sent pick waits for Undo before it reaches the agent. */
 export const UNDO_MS = 5_000;
@@ -238,13 +243,7 @@ function useCardKeys(
   useEffect(() => {
     if (!focused) return;
     const onKey = (e: KeyboardEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (
-        el?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=menu]")
-      )
-        return;
-      if (e.key === "Enter" && el?.closest("button, a")) return;
+      if (ownedElsewhere(e)) return;
       const open = d.questions.findIndex((q) => !picks[q.question.id]);
       const qi = open >= 0 ? open : d.questions.length - 1;
       const keys: Record<string, () => void> = {
@@ -430,43 +429,70 @@ function CardBody(p: {
 }
 
 /**
- * Renders the compact card's pick line: the agent's pick per question with its first pro and first con, or a note
- * that the agent named none.
+ * Renders the compact card's pick lines: exactly what Send pick sends for each question.
  */
 function PickLine({ d, picks }: { d: Decision; picks: Picks }) {
   const { t } = useTranslation("now");
   return (
     <ul className="mt-2 space-y-1">
-      {d.questions.map(({ question: q }) => {
-        const opt = q.options.find((o) => o.option_id === picks[q.id]?.option);
-        const pts = optionPoints(opt?.description ?? "");
-        return (
-          <li key={q.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs">
-            {opt ? (
-              <>
-                <span className="shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
-                  {t("agentPick")}
-                </span>
-                <span className="font-medium">{cleanLabel(opt.label)}</span>
-                {pts.pros[0] && (
-                  <span className="min-w-0 truncate text-success">+ {pts.pros[0]}</span>
-                )}
-                {pts.cons[0] && (
-                  <span className="min-w-0 truncate text-warning">− {pts.cons[0]}</span>
-                )}
-                {!pts.pros[0] && !pts.cons[0] && pts.notes[0] && (
-                  <span className="min-w-0 truncate text-muted-foreground">{pts.notes[0]}</span>
-                )}
-              </>
-            ) : (
-              <span className="text-muted-foreground">
-                {t("noPick", { count: q.options.length })}
-              </span>
-            )}
-          </li>
-        );
-      })}
+      {d.questions.map(({ question: q, rec }) => (
+        <PickItem
+          key={q.id}
+          q={q}
+          rec={rec}
+          pick={picks[q.id]}
+          noPick={t("noPick", { count: q.options.length })}
+        />
+      ))}
     </ul>
+  );
+}
+
+/**
+ * Describes what 1 question will send: the typed answer or the picked option's label, whether it is the user's own
+ * choice rather than the agent's pick, and the option's points. Null when nothing is picked.
+ */
+function pickView(q: ClarificationQuestion, rec: string | null, pick: Picks[string] | undefined) {
+  const text = pick?.text?.trim();
+  if (text) return { label: text, mine: true, pts: optionPoints("") };
+  const opt = q.options.find((o) => o.option_id === pick?.option);
+  if (!opt) return null;
+  return {
+    label: cleanLabel(opt.label),
+    mine: opt.option_id !== rec,
+    pts: optionPoints(opt.description),
+  };
+}
+
+/**
+ * Renders what 1 question will send: a typed answer, or the picked option (marked as the agent's pick or the user's
+ * own) with its first pro and con.
+ */
+function PickItem({
+  q,
+  rec,
+  pick,
+  noPick,
+}: {
+  q: ClarificationQuestion;
+  rec: string | null;
+  pick: Picks[string] | undefined;
+  noPick: string;
+}) {
+  const { t } = useTranslation("now");
+  const v = pickView(q, rec, pick);
+  if (!v) return <li className="text-xs text-muted-foreground">{noPick}</li>;
+  const { label, mine, pts } = v;
+  const badge = mine ? t("yourPick") : t("agentPick");
+  return (
+    <li className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs">
+      <span className="shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
+        {badge}
+      </span>
+      <span className="min-w-0 truncate font-medium">{label}</span>
+      {pts.pros[0] && <span className="min-w-0 truncate text-success">+ {pts.pros[0]}</span>}
+      {pts.cons[0] && <span className="min-w-0 truncate text-warning">− {pts.cons[0]}</span>}
+    </li>
   );
 }
 
