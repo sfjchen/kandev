@@ -118,7 +118,12 @@ describe("useStableThreadOrder manual order", () => {
     expect(ids(result.current)).toEqual(["a", "b", "c"]);
     rerender({ list: threads, manualOrder: ["c", "a", "b"] });
     expect(ids(result.current)).toEqual(["c", "a", "b"]);
-    rerender({ list: [...threads, thread("d")], manualOrder: ["c", "a", "b"] });
-    expect(ids(result.current)).toEqual(["c", "a", "b", "d"]);
+    const dragged = ["c", "a", "b"];
+    rerender({ list: threads, manualOrder: dragged });
+    rerender({ list: [...threads, thread("e"), thread("d")], manualOrder: dragged });
+    expect(ids(result.current)).toEqual(["c", "a", "b", "e", "d"]);
+    // Later arrivals keep their slots when the live ranking reorders them.
+    rerender({ list: [...threads, thread("d"), thread("e")], manualOrder: dragged });
+    expect(ids(result.current)).toEqual(["c", "a", "b", "e", "d"]);
   });
 });

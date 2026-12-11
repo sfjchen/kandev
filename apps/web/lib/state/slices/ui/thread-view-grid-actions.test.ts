@@ -60,6 +60,46 @@ describe("thread grid actions", () => {
   });
 });
 
+describe("thread grid actions with unsaved edits", () => {
+  it("refuses to open the Grid while another view holds a draft", () => {
+    const { state, actions } = harness();
+    const draft = { ...DEFAULT_THREAD_VIEW, baseViewId: DEFAULT_THREAD_VIEW.id };
+    state.draft = draft;
+    actions.openThreadsInGrid(["a"]);
+    expect(state.draft).toBe(draft);
+    expect(state.activeViewId).toBe(DEFAULT_THREAD_VIEW.id);
+    expect(gridIds(state)).toBeUndefined();
+  });
+
+  it("edits the open draft instead of the saved view", () => {
+    const { state, actions } = harness();
+    actions.openThreadsInGrid(["a", "b", "c"]);
+    const grid = state.views.find((view) => view.id === GRID_THREAD_VIEW_ID)!;
+    state.draft = {
+      ...grid,
+      baseViewId: grid.id,
+      taskScope: { mode: "selected", taskIds: ["a", "b", "c"] },
+    };
+    actions.reorderThreadViewTasks(["c", "b", "a"]);
+    actions.removeThreadFromView("b");
+    expect(state.draft?.taskScope.taskIds).toEqual(["c", "a"]);
+    expect(gridIds(state)).toEqual(["a", "b", "c"]);
+  });
+
+  it("keeps the last chat of a reader's own picked view", () => {
+    const { state, actions } = harness();
+    state.views.push({
+      ...DEFAULT_THREAD_VIEW,
+      id: "mine",
+      name: "Mine",
+      taskScope: { mode: "selected", taskIds: ["a"] },
+    });
+    state.activeViewId = "mine";
+    actions.removeThreadFromView("a");
+    expect(state.views.find((view) => view.id === "mine")?.taskScope.taskIds).toEqual(["a"]);
+  });
+});
+
 describe("grid ID helpers", () => {
   it("dedupes appends and keeps the newest picks within the backend limit", () => {
     const many = Array.from({ length: MAX_GRID_TASKS }, (_, i) => `t${i}`);

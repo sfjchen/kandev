@@ -3,8 +3,8 @@
 /**
  * The deck's chat picker: a searchable list of the workspace's agent chats
  * with a check on each one already on screen. Picking an unchecked chat adds
- * it to the Grid view (seeding the Grid with the chats on screen when another
- * view is active); unchecking removes it from a hand-picked view.
+ * it to the Grid view (with the chats on screen when another view is active,
+ * after the Grid's earlier picks); unchecking removes it from a hand-picked view.
  */
 import { useState } from "react";
 import { IconCheck, IconLayoutGridAdd } from "@tabler/icons-react";
@@ -44,7 +44,7 @@ function useToggleChat(threads: readonly ActiveThread[]) {
       return;
     }
     const isGrid = active?.id === GRID_THREAD_VIEW_ID;
-    openInGrid(isGrid ? [taskId] : [...shown, taskId], { replace: !isGrid, navigate: false });
+    openInGrid(isGrid ? [taskId] : [...shown, taskId], { navigate: false });
   };
 }
 

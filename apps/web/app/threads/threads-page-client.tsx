@@ -14,7 +14,10 @@ import { useTaskListingView } from "@/hooks/use-task-listing-view";
 import { linkToTask } from "@/lib/links";
 import { resolveFocusedThreadId, type ActiveThread } from "@/lib/threads/active-threads";
 import { useStableThreadOrder } from "@/lib/threads/stable-order";
-import { DEFAULT_THREAD_VIEW } from "@/lib/state/slices/ui/thread-view-builtins";
+import {
+  DEFAULT_THREAD_VIEW,
+  GRID_THREAD_VIEW_ID,
+} from "@/lib/state/slices/ui/thread-view-builtins";
 import { queryThreadView, type ThreadViewQueryResult } from "@/lib/threads/thread-view-query";
 import { useKanbanRouteBootstrap } from "@/src/kanban-route";
 import type { WorkflowSnapshotData } from "@/lib/state/slices/kanban/types";
@@ -140,7 +143,13 @@ function useThreadDeck(
     [orderResetKey, reorderSaved],
   );
   const removeFromView = useAppStore((state) => state.removeThreadFromView);
-  const canRemove = query.effectiveView.taskScope.mode === "selected";
+  const view = query.effectiveView;
+  // A reader's own saved view keeps its last chat (a saved pick list cannot be empty); the Grid retires instead.
+  const canRemove =
+    view.taskScope.mode === "selected" &&
+    (view.id === GRID_THREAD_VIEW_ID ||
+      threadViews.draft !== null ||
+      view.taskScope.taskIds.length > 1);
   return { query, threads, reorder, remove: canRemove ? removeFromView : undefined };
 }
 

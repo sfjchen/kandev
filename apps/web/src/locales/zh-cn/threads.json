@@ -167,5 +167,6 @@
   "addChatSearch": "搜索对话...",
   "addChatEmpty": "没有匹配的对话。",
   "paneZoomHint": "放大对话 (Ctrl+Alt+Enter)",
-  "paneRestoreHint": "恢复网格 (Ctrl+Alt+Enter)"
+  "paneRestoreHint": "恢复网格 (Ctrl+Alt+Enter)",
+  "gridDraftBlocked": "在网格中打开对话前，请保存或放弃对话流视图的修改。"
 }

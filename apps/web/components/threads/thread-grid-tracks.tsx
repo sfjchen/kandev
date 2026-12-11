@@ -58,9 +58,23 @@ export function shiftShare(shares: number[], index: number, delta: number, minSh
 }
 
 /**
- * Holds track shares for the current grid shape and writes changes back to storage.
+ * Evens saved shares that would squeeze a track below its floor on the current board.
  */
-export function useGridTracks(composition: ThreadLayoutResult) {
+export function fitShares(shares: number[], length: number | undefined, min: number): number[] {
+  if (!length) return shares;
+  const available = length - (shares.length - 1) * THREAD_PANE_GAP;
+  const total = shares.reduce((sum, share) => sum + share, 0);
+  const tooSmall = shares.some((share) => (share / total) * available < min);
+  return tooSmall && min * shares.length <= available ? even(shares.length) : shares;
+}
+
+/**
+ * Holds track shares for the current grid shape, fitted to the board, and writes changes back to storage.
+ */
+export function useGridTracks(
+  composition: ThreadLayoutResult,
+  size: { width: number; height: number } | null,
+) {
   const shape = `${composition.columns}x${composition.rows}`;
   const [state, setState] = useState(() => ({
     shape,
@@ -69,8 +83,12 @@ export function useGridTracks(composition: ThreadLayoutResult) {
   if (state.shape !== shape) {
     setState({ shape, tracks: readTracks(composition.columns, composition.rows) });
   }
-  const tracks =
+  const saved =
     state.shape === shape ? state.tracks : readTracks(composition.columns, composition.rows);
+  const tracks = {
+    columns: fitShares(saved.columns, size?.width, THREAD_PANE_MIN_WIDTH),
+    rows: fitShares(saved.rows, size?.height, THREAD_PANE_MIN_HEIGHT),
+  };
   const update = useCallback(
     (next: GridTracks) => {
       setState({ shape, tracks: next });
@@ -103,6 +121,8 @@ type SashProps = {
   axis: Axis;
   index: number;
   offset: number;
+  /** Length in pixels when the handle must stop short, above a tile spanning its boundary. */
+  length?: number;
   available: number;
   tracks: GridTracks;
   onChange: (next: GridTracks) => void;
@@ -111,7 +131,7 @@ type SashProps = {
 /**
  * Renders 1 drag handle between 2 tracks, as a focusable separator.
  */
-function GridSash({ axis, index, offset, available, tracks, onChange }: SashProps) {
+function GridSash({ axis, index, offset, length, available, tracks, onChange }: SashProps) {
   const { t } = useTranslation();
   const [dragging, setDragging] = useState(false);
   const shares = tracks[axis];
@@ -160,7 +180,7 @@ function GridSash({ axis, index, offset, available, tracks, onChange }: SashProp
         event.preventDefault();
         apply((event.key === forward ? KEY_STEP : -KEY_STEP) * total);
       }}
-      style={vertical ? { left: offset } : { top: offset }}
+      style={vertical ? { left: offset, height: length } : { top: offset }}
       className={cn(
         "group absolute z-10 flex touch-none items-center justify-center outline-none",
         vertical
@@ -199,16 +219,27 @@ function boundaries(shares: number[], size: number): number[] {
  */
 export function GridSashes({
   composition,
+  taskCount,
   size,
   tracks,
   onChange,
 }: {
   composition: ThreadLayoutResult;
+  taskCount: number;
   size: { width: number; height: number } | null;
   tracks: GridTracks;
   onChange: (next: GridTracks) => void;
 }) {
   if (composition.layout !== "grid" || !size) return null;
+  // A short final row's last tile spans the column boundaries from its start on, so those handles stop above it.
+  const { rows, columns, flow } = composition;
+  const lastRowTiles = taskCount - (rows - 1) * columns;
+  const spans = flow === "row" && rows > 1 && lastRowTiles < columns;
+  const lastRowTop = boundaries(tracks.rows, size.height).at(-1) ?? 0;
+  const lengthFor = (axis: Axis, index: number) =>
+    axis === "columns" && spans && index >= lastRowTiles - 1
+      ? lastRowTop - BOARD_PADDING - THREAD_PANE_GAP / 2
+      : undefined;
   const axes: { axis: Axis; length: number; show: boolean }[] = [
     { axis: "columns", length: size.width, show: !composition.overflow },
     { axis: "rows", length: size.height, show: true },
@@ -223,6 +254,7 @@ export function GridSashes({
                 axis={axis}
                 index={index}
                 offset={offset}
+                length={lengthFor(axis, index)}
                 available={length - (tracks[axis].length - 1) * THREAD_PANE_GAP}
                 tracks={tracks}
                 onChange={onChange}

@@ -283,7 +283,7 @@ function useBoardDeck(
   const zoom = usePaneZoom(orderedIds);
   const zoomedId = isMobile ? null : zoom.zoomedId;
   const board = useThreadBoardLayout(orderedIds, layout, isMobile, activationTaskId, zoomedId);
-  const gridTracks = useGridTracks(board.composition);
+  const gridTracks = useGridTracks(board.composition, board.size);
   useThreadPaneKeys(board.boardRef, !isMobile && threads.length > 0, zoom.toggle);
   const picker = useThreadPicker(
     board.boardRef,
@@ -363,6 +363,7 @@ function DeckBoard({
       </div>
       {!isMobile && (
         <GridSashes
+          taskCount={deck.zoomedId ? 1 : threads.length}
           composition={deck.composition}
           size={deck.size}
           tracks={deck.gridTracks.tracks}
