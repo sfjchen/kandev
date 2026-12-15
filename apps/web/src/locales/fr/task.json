@@ -4180,5 +4180,9 @@
   "commandWaitCheckingAgain": "Connexion perdue. Nouvelle vérification en cours.",
   "commandWaitCheckBeforeSending_one": "Une commande est peut-être toujours en cours. Vérifiez-la avant d’envoyer un message.",
   "commandWaitCheckBeforeSending_other": "{{count}} commandes sont peut-être toujours en cours. Vérifiez-les avant d’envoyer un message.",
-  "commandWaitLastSeen": "Dernière observation il y a {{duration}}"
+  "commandWaitLastSeen": "Dernière observation il y a {{duration}}",
+  "openInGrid": "Ouvrir dans la grille",
+  "openTasksInGrid_one": "Ouvrir {{count}} tâche dans la grille",
+  "openTasksInGrid_many": "Ouvrir {{count}} tâches dans la grille",
+  "openTasksInGrid_other": "Ouvrir {{count}} tâches dans la grille"
 }

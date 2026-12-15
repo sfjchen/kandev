@@ -157,5 +157,21 @@
   "subagentCount_one": "{{count}} sous-agent",
   "subagentCount_other": "{{count}} sous-agents",
   "subagentCount_many": "{{count}} sous-agents",
-  "title": "Fils"
+  "title": "Fils",
+  "gridView": "Grille",
+  "resizeColumns": "Redimensionner les colonnes",
+  "resizeRows": "Redimensionner les lignes",
+  "resizeHint": "Faites glisser ou utilisez les flèches pour redimensionner. Double-cliquez pour égaliser.",
+  "paneZoom": "Agrandir le chat",
+  "paneRestore": "Restaurer la grille",
+  "paneRemove": "Retirer de la grille",
+  "paneDrag": "Déplacer le chat {{index}}",
+  "paneDragHint": "Faites glisser pour réorganiser. Ctrl+Alt+{{index}} active ce chat, Ctrl+Alt+flèches passe d'un chat à l'autre.",
+  "addChat": "Ajouter un chat",
+  "addChatHint": "Ajouter ou retirer des chats de la grille",
+  "addChatSearch": "Rechercher des chats...",
+  "addChatEmpty": "Aucun chat ne correspond.",
+  "paneZoomHint": "Agrandir le chat (Ctrl+Alt+Entrée)",
+  "paneRestoreHint": "Restaurer la grille (Ctrl+Alt+Entrée)",
+  "gridDraftBlocked": "Enregistrez ou annulez vos modifications de la vue Threads avant d'ouvrir des chats dans la grille."
 }
