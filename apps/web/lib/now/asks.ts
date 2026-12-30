@@ -50,7 +50,7 @@ function withoutCode(md: string): string {
  * spaced dash or colon.
  */
 function toOption(text: string, i: number) {
-  const plain = text.replace(/\*\*|__/g, "").trim();
+  const plain = text.replace(/\*\*|__|`/g, "").trim();
   const at = /\s+[-–]\s+|:\s+/.exec(plain);
   return {
     option_id: `o${i + 1}`,

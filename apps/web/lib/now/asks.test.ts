@@ -69,6 +69,12 @@ describe("an Asks section", () => {
     expect(labels("**Asks:**\n1. Push it?")).toEqual([]);
     expect(labels("Asks\n1. Should I push it?")).toEqual(["Yes", "No"]);
   });
+  it("drops code marks from labels, which show as plain text", () => {
+    expect(labels("**Asks**\n1. Which?\n   - Delete `logs`\n   - Keep")).toEqual([
+      "Delete logs",
+      "Keep",
+    ]);
+  });
   it("stops at a status line after the options", () => {
     const d = card("Done.\n\n**Asks**\n1. Ship?\n   - Ship\n   - Wait\n\nReview gate: skipped.")!;
     expect(d.questions[0].question.options[1]).toMatchObject({ label: "Wait", description: "" });
