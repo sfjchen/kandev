@@ -69,6 +69,10 @@ describe("an Asks section", () => {
     expect(labels("**Asks:**\n1. Push it?")).toEqual([]);
     expect(labels("Asks\n1. Should I push it?")).toEqual(["Yes", "No"]);
   });
+  it("stops at a status line after the options", () => {
+    const d = card("Done.\n\n**Asks**\n1. Ship?\n   - Ship\n   - Wait\n\nReview gate: skipped.")!;
+    expect(d.questions[0].question.options[1]).toMatchObject({ label: "Wait", description: "" });
+  });
   it("reads bare bullets as questions", () => {
     const d = card(
       "Done.\n\n**Your call**\n- Pleasanton rent - cut to $3,995?\n- Remove the box?\n\nEnd.",
@@ -104,6 +108,22 @@ describe("a closing question", () => {
     expect(labels("Done.\n\nShould I run step 1 now, or wait?")).toEqual([]);
     expect(labels("Done.\n\nWhich fix first?")).toEqual([]);
   });
+});
+
+it("leaves a sign-off after bare asks out of the last question", () => {
+  const d = card(
+    "Done.\n\n**Your call**\n- Cut rent?\n- Remove the box.\n\nPer the run I skipped the gate.",
+  )!;
+  expect(d.questions.map((x) => x.question.prompt)).toEqual(["Cut rent?", "Remove the box."]);
+});
+it("makes no card for an empty Asks section or a question the agent answers itself", () => {
+  expect(card("Done.\n\n**Asks**\n- None\n\nGate skipped.")).toBeNull();
+  expect(card("What does this mean? The key expired.")).toBeNull();
+  expect(card("How do you run it? `npm test`.")).toBeNull();
+});
+it("shows a whole list whose items blank lines set apart", () => {
+  const d = card("Verdict.\n\n1. Drop A\n\n2. Drop B\n\nApprove 1-2?")!;
+  expect(d.context).toBe("1. Drop A\n\n2. Drop B");
 });
 
 it("makes no card for a plain report, a rhetorical question, an early question or an answered one", () => {

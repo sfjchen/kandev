@@ -11,6 +11,8 @@ import type { NowItem } from "@/lib/now/now-feed";
 const CONCURRENCY = 4;
 /** Reports by "session:since" (null for a session without one), shared across mounts so Now shows them at once. */
 const cache = new Map<string, Report | null>();
+/** The last report read per session, shown while a newer read is on its way, so a card in use never blinks out. */
+const latest = new Map<string, Report | null>();
 
 /**
  * Returns the cache key for an item's report, or null when it has no session.
@@ -35,10 +37,10 @@ export function useReports(items: NowItem[]): Map<string, Report> {
     const worker = async () => {
       for (let item = todo.shift(); item && !ctl.signal.aborted; item = todo.shift()) {
         try {
-          cache.set(
-            reportKey(item)!,
-            await fetchLastReport(item.task.primary_session_id!, ctl.signal),
-          );
+          const sid = item.task.primary_session_id!;
+          const report = await fetchLastReport(sid, ctl.signal);
+          cache.set(reportKey(item)!, report);
+          latest.set(sid, report);
           setTick((n) => n + 1);
         } catch {
           // A failed read leaves the card on its git stats; the next poll tries again.
@@ -53,7 +55,8 @@ export function useReports(items: NowItem[]): Map<string, Report> {
   return useMemo(() => {
     const out = new Map<string, Report>();
     for (const i of items) {
-      const r = cache.get(reportKey(i) ?? "");
+      const k = reportKey(i) ?? "";
+      const r = cache.has(k) ? cache.get(k) : latest.get(i.task.primary_session_id ?? "");
       if (r) out.set(i.task.id, r);
     }
     return out;

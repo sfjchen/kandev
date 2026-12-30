@@ -4,6 +4,8 @@
  * message id, so a card stays gone across reloads and tabs, and a new report brings a new card.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useToast } from "@/components/toast-provider";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import { asksReply, reportDecision, type Report } from "@/lib/now/asks";
 import type { Decision } from "@/lib/now/decide";
@@ -46,19 +48,23 @@ function useSettled(): [Set<string>, (id: string) => void] {
 
 /**
  * Returns the report cards for the review items, oldest first, with send and skip actions. Send first checks that the
- * report is still the chat's last word, so a card answered on another device or in the chat never sends twice.
+ * report is still the chat's last word, so a card answered on another device or in the chat never sends twice; it
+ * then says so and drops the card.
  */
 export function useReportAsks(
   items: NowItem[],
   reports: Map<string, Report>,
   reply: (task: NowTask, text: string) => Promise<void>,
 ) {
+  const { t } = useTranslation("now");
+  const { toast } = useToast();
   const [settled, settle] = useSettled();
   const decisions = useMemo(() => {
     return items
       .flatMap((i) => {
         const r = reports.get(i.task.id);
-        if (!r || settled.has(r.id)) return [];
+        // A queued prompt is an answer on its way, perhaps from another device.
+        if (!r || settled.has(r.id) || i.task.status_summary?.queued_prompt_count) return [];
         return reportDecision(i, r) ?? [];
       })
       .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
@@ -68,11 +74,12 @@ export function useReportAsks(
       const task = items.find((i) => i.task.id === d.taskId)?.task;
       if (!task) throw new Error("The task left the review list");
       const cur = await fetchLastReport(d.sessionId);
-      if (cur?.id !== d.reportId || cur?.answered) throw new Error("The chat moved on");
-      await reply(task, asksReply(d, answers));
+      const moved = cur?.id !== d.reportId || cur?.answered;
+      if (moved) toast({ title: t("askMovedOn", { title: d.title }), variant: "error" });
+      else await reply(task, asksReply(d, answers));
       settle(d.reportId!);
     },
-    [items, reply, settle],
+    [items, reply, settle, toast, t],
   );
   const skip = useCallback(async (d: Decision) => settle(d.reportId!), [settle]);
   return { decisions, send, skip };

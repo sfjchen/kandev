@@ -38,6 +38,7 @@
   "skip": "Skip",
   "skipHint": "Skip, the agent decides on its own (s)",
   "skipAskHint": "Skip: hides this ask and sends nothing (s)",
+  "askMovedOn": "Not sent: “{{title}}” already moved on",
   "skipReason": "Skipped from Now. Decide yourself and carry on.",
   "open": "Open",
   "openHint": "Open the task (o)",

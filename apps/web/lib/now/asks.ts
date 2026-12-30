@@ -23,6 +23,8 @@ const ASKS =
   /^(?:approve|ok(?:ay)? (?:to|if|with)|want me|do you|would you|should (?:i|we)|shall (?:i|we)|(?:can|may) i|is it ok|which|what|who|where|when|how (?:should|do|many|much))\b/i;
 const YES_NO =
   /^(?:approve|ok(?:ay)? (?:to|if|with)|want me|do you want|would you like|should (?:i|we)|shall (?:i|we)|(?:can|may) i|is it ok)\b/i;
+/** What an agent writes in an Asks section it had no use for. */
+const NONE = /^\W*(?:none|nothing|n\/a|no asks?)\b[^?]*$/i;
 /** Only the last paragraphs can hold a closing question; reports often add a status line after it. */
 const TAIL_PARAGRAPHS = 3;
 
@@ -92,11 +94,32 @@ function addLine(q: Draft, line: string): void {
 }
 
 /**
+ * Cuts an Asks section where plain text returns to the margin after its list (a status line, a sign-off), either past
+ * a blank line or right under an indented option, and drops the blank lines.
+ */
+function askLines(section: string[]): string[] {
+  const out: string[] = [];
+  let blank = false;
+  for (const line of section) {
+    if (!line.trim()) {
+      blank = true;
+      continue;
+    }
+    const plain = /^\S/.test(line) && !BULLET.test(line) && !NUMBERED.test(line);
+    const inList = out.some((l) => BULLET.test(l) || NUMBERED.test(l));
+    if (plain && inList && (blank || /^\s+[-*+]\s/.test(out[out.length - 1]))) break;
+    out.push(line);
+    blank = false;
+  }
+  return out;
+}
+
+/**
  * Reads the questions of an Asks section: 1 per numbered item with its bullets as options, 1 per bullet when it is
- * only bullets, or 1 for the whole section otherwise.
+ * only bullets, or 1 for the whole section otherwise. An item that says there is nothing to ask is dropped.
  */
 function sectionQuestions(section: string[]): ClarificationQuestion[] {
-  const lines = section.filter((l) => l.trim());
+  const lines = askLines(section);
   const numbered = lines.some((l) => NUMBERED.test(l));
   const item = !numbered && BULLET.test(lines[0] ?? "") ? /^[-*+]\s+(.*)$/ : NUMBERED;
   const qs: Draft[] = [];
@@ -107,7 +130,10 @@ function sectionQuestions(section: string[]): ClarificationQuestion[] {
     // Text above a numbered list introduces it; without a list it is the question.
     else if (!numbered) qs.push({ prompt: [line.trim()], options: [], indent: 0 });
   }
-  return qs.map((q, i) => toQuestion(q.prompt.join(" "), q.options, i));
+  return qs
+    .map((q) => ({ ...q, text: q.prompt.join(" ") }))
+    .filter((q) => !NONE.test(q.text))
+    .map((q, i) => toQuestion(q.text, q.options, i));
 }
 
 /**
@@ -124,10 +150,26 @@ function sectionAsks(md: string): Asks | null {
 }
 
 /**
- * Returns the numbered list closest to the report's end, which a closing "Approve 1-3?" refers to, or "".
+ * Returns the numbered list closest to the report's end, which a closing "Approve 1-3?" refers to, or "". Items set
+ * apart by blank lines count as 1 list.
  */
 function lastList(paras: string[]): string {
-  return paras.findLast((p) => p.split("\n").some((l) => NUMBERED.test(l))) ?? "";
+  const listed = paras.map((p) => p.split("\n").some((l) => NUMBERED.test(l)));
+  const end = listed.lastIndexOf(true);
+  const start = listed.lastIndexOf(false, end) + 1;
+  return end < 0 ? "" : paras.slice(start, end + 1).join("\n\n");
+}
+
+/**
+ * Finds the sentence of a paragraph that wants an answer. A yes-or-no ask may have a status line after it, but any
+ * other question must end the paragraph, since text after "What does this mean?" is its answer.
+ */
+function askIndex(sentences: string[]): number {
+  const last = sentences.length - 1;
+  return sentences.findLastIndex((raw, i) => {
+    const s = raw.trim();
+    return s.endsWith("?") && (YES_NO.test(s) || (i === last && ASKS.test(s)));
+  });
 }
 
 /**
@@ -140,8 +182,9 @@ function closingAsk(md: string): Asks | null {
     const sentences = para
       .replace(/^\s*(?:[-*+]|\d+[.)])\s+/gm, "")
       .replace(/\*\*|__/g, "")
-      .split(/(?<=[.!?])\s+|\n+/);
-    const at = sentences.findLastIndex((s) => s.trim().endsWith("?") && ASKS.test(s.trim()));
+      .split(/(?<=[.!?])\s+|\n+/)
+      .filter((s) => s.trim());
+    const at = askIndex(sentences);
     if (at < 0) continue;
     // A bare "Should I?" only makes sense with the sentence it follows.
     const bare = /^\w+ \w+\?$/.test(sentences[at].trim()) && !/\d/.test(sentences[at]);
