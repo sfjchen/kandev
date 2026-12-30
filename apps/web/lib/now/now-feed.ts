@@ -361,3 +361,11 @@ export function shortAge(iso: string, now: number = Date.now()): string {
   const hours = Math.floor(mins / 60);
   return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
+
+/**
+ * Drops the given tasks from the review band: their report's asks show as decision cards.
+ */
+export function withoutAsked(view: NowFeed, taskIds: string[]): NowFeed {
+  const asked = new Set(taskIds);
+  return asked.size ? { ...view, review: view.review.filter((i) => !asked.has(i.task.id)) } : view;
+}

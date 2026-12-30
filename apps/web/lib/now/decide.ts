@@ -32,6 +32,8 @@ export type Decision = {
   questions: DecisionQuestion[];
   /** The bundle's question messages, which a late answer quotes. */
   messages: Message[];
+  /** Set when the card comes from a finished agent's report (see asks.ts): the message that holds the asks. */
+  reportId?: string;
 };
 
 /** An option's description split into pros, cons and plain notes. */

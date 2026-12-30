@@ -13,7 +13,7 @@ import { useNowFeed } from "@/hooks/domains/now/use-now-feed";
 import { useDismissed } from "@/hooks/domains/now/use-dismissed";
 import { useJobs, useQuota, useVendorAccounts } from "@/hooks/domains/now/use-meters";
 import { useDecisions } from "@/hooks/domains/now/use-decisions";
-import { useReportGists } from "@/hooks/domains/now/use-report-gists";
+import { useAllDecisions, useGists } from "@/hooks/domains/now/use-all-decisions";
 import { useRowActions } from "@/hooks/domains/now/use-row-actions";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import {
@@ -327,6 +327,8 @@ type ViewProps = {
   folded: number;
   unfold: () => void;
   dv: ReturnType<typeof useDecideView>;
+  decisions: Decision[];
+  asks: ReturnType<typeof useAllDecisions>["asks"];
   gists: Map<string, string>;
   focusedId: string | null;
   setFocusId: (id: string | null) => void;
@@ -400,7 +402,7 @@ function StatusColumn({ v, row }: { v: ViewProps; row: (item: NowItem) => React.
  */
 function peekSources(v: ViewProps, repoName: (repoId: string | null | undefined) => string | null) {
   return {
-    decisions: v.dec.decisions,
+    decisions: v.decisions,
     items: [...v.dv.flat, ...v.view.backlog],
     tasks: v.feed.tasks,
     repoName,
@@ -440,13 +442,15 @@ function Queue({
     <div className="flex min-w-0 flex-col gap-5">
       {dv.cards.length === 0 && dv.needs.length === 0 && <AllClear running={view.running.length} />}
       <DecisionsBand
-        decisions={v.dec.decisions}
+        decisions={v.decisions}
         shown={dv.shown}
         repoOf={(id) => repoName(dv.repoOfTask.get(id))}
         focusId={v.focusedId}
         now={now}
-        onSend={v.dec.send}
-        onSkip={(d) => v.dec.skip(d, t("skipReason"))}
+        onSend={(d, answers, late) =>
+          d.reportId ? v.asks.send(d, answers) : v.dec.send(d, answers, late)
+        }
+        onSkip={(d) => (d.reportId ? v.asks.skip(d) : v.dec.skip(d, t("skipReason")))}
         onSent={v.onSent}
         onFocus={v.setFocusId}
         onOpen={(d) => acts.openTask(d.taskId)}
@@ -573,21 +577,22 @@ export function NowPageClient() {
   const dis = useDismissed(feed.workspaceId, feed.tasks);
   const [repoFilter, pickFilter] = useRepoFilter();
   const chips = useChips(feed.tasks, feed.repos, dis.dismissed);
-  const view = useMemo(
+  const base = useMemo(
     () => buildNowFeed(feed.tasks, repoFilter, dis.dismissed),
     [feed.tasks, repoFilter, dis.dismissed],
   );
-  const { review, folded, unfold } = useReviewFold(view.review);
-  const dv = useDecideView(dec.decisions, view, review, feed.tasks, repoFilter);
-  const gists = useReportGists(review);
-  const { focus, focusedId, setFocus, setFocusId } = useRowFocus(dv.nav);
-  const acts = useRowActions(feed);
-  const tiles = useTiles(dv.cards, dv.needs, view, decided, now);
   const all = useMemo(
     () => buildNowFeed(feed.tasks, null, dis.dismissed),
     [feed.tasks, dis.dismissed],
   );
-  useAttentionBadge(dec.decisions.length + uncovered(all.needs, dec.decisions).length);
+  const { reports, asks, decisions, view } = useAllDecisions(feed, base, all, dec.decisions);
+  const { review, folded, unfold } = useReviewFold(view.review);
+  const gists = useGists(review, reports);
+  const dv = useDecideView(decisions, view, review, feed.tasks, repoFilter);
+  const { focus, focusedId, setFocus, setFocusId } = useRowFocus(dv.nav);
+  const acts = useRowActions(feed);
+  const tiles = useTiles(dv.cards, dv.needs, view, decided, now);
+  useAttentionBadge(decisions.length + uncovered(all.needs, dec.decisions).length);
   const { dismiss, replyNext } = useListActions(
     dv.flat,
     dv.needs,
@@ -620,10 +625,11 @@ export function NowPageClient() {
     [bumpDecided, dv.nav, setFocusId],
   );
 
+  const askCount = dv.cards.filter((d) => d.reportId).length;
   const subtitle =
     feed.status === "error"
       ? t("offline")
-      : pendingLine(pendingCounts(view, jobs)) || t("allQuiet");
+      : pendingLine(pendingCounts(view, jobs, askCount)) || t("allQuiet");
   const v: ViewProps = {
     feed,
     now,
@@ -636,6 +642,8 @@ export function NowPageClient() {
     folded,
     unfold,
     dv,
+    decisions,
+    asks,
     gists,
     focusedId,
     setFocusId,

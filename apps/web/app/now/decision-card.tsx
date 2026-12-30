@@ -2,7 +2,8 @@
  * 1 decision card on the Now screen: an agent's pending question laid out like a decision page, with the agent's
  * pick marked and pre-selected, each option's pros and cons, and 1 button that sends the pick. A sent pick waits 5 s
  * with Undo before it leaves, so a slip costs nothing. The focused card shows every option; the others stay compact.
- * When focused, 1-9 pick an option, Enter sends, s skips, u undoes, Space peeks and o opens the task.
+ * When focused, 1-9 pick an option, Enter sends, s skips, u undoes, Space peeks and o opens the task. A card made
+ * from a report's single ask sends as soon as an option is clicked, with the same Undo.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +31,7 @@ import {
   type DecisionQuestion,
   type Picks,
 } from "@/lib/now/decide";
+import { hasBareOptions, isQuickAsk } from "@/lib/now/asks";
 import { shortAge } from "@/lib/now/now-feed";
 import type {
   ClarificationAnswer,
@@ -145,6 +147,7 @@ function QuestionBlock({
 }) {
   const { t } = useTranslation("now");
   const q = dq.question;
+  const answerLabel = q.options.length ? t("otherAnswer") : t("yourAnswer");
   return (
     <div className="space-y-2">
       {multi && q.title && (
@@ -172,8 +175,8 @@ function QuestionBlock({
           value={pick?.text ?? ""}
           onChange={(e) => onPick({ ...pick, text: e.target.value })}
           onKeyDown={(e) => e.stopPropagation()}
-          placeholder={t("otherAnswer")}
-          aria-label={t("otherAnswer")}
+          placeholder={answerLabel}
+          aria-label={answerLabel}
           className="h-9 text-base sm:text-sm"
         />
       )}
@@ -191,21 +194,28 @@ function useSendCycle(d: Decision, onSend: CardProps["onSend"], onSent: () => vo
   const late = useLateClarificationMessage(d.messages[0]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fire = useRef<() => void>(() => {});
-  const answers = toAnswers(d, picks);
+  const live = useRef(picks);
+  live.current = picks;
+  const ready = toAnswers(d, picks) !== null;
 
   fire.current = () => {
     timer.current = null;
+    const answers = toAnswers(d, live.current);
     if (!answers) return;
     setPhase("sending");
     onSend(answers, (a) => late.send({ messages: d.messages, answers: a })).then(onSent, () =>
       setPhase("error"),
     );
   };
-  const commit = useCallback(() => {
-    if (!answers || timer.current) return;
-    setPhase("pending");
-    timer.current = setTimeout(() => fire.current(), UNDO_MS);
-  }, [answers]);
+  // A 1-click pick commits before its render lands, so it passes the picks it just set.
+  const commit = useCallback(
+    (now?: Picks) => {
+      if (timer.current || !toAnswers(d, now ?? live.current)) return;
+      setPhase("pending");
+      timer.current = setTimeout(() => fire.current(), UNDO_MS);
+    },
+    [d],
+  );
   const undo = useCallback(() => {
     if (!timer.current) return;
     clearTimeout(timer.current);
@@ -220,7 +230,7 @@ function useSendCycle(d: Decision, onSend: CardProps["onSend"], onSent: () => vo
     },
     [],
   );
-  return { picks, setPicks, phase, setPhase, ready: answers !== null, commit, undo };
+  return { picks, setPicks, phase, setPhase, ready, commit, undo };
 }
 
 /**
@@ -247,7 +257,7 @@ function useCardKeys(
       const open = d.questions.findIndex((q) => !picks[q.question.id]);
       const qi = open >= 0 ? open : d.questions.length - 1;
       const keys: Record<string, () => void> = {
-        Enter: acts.commit,
+        Enter: () => acts.commit(),
         u: acts.undo,
         s: acts.skip,
         " ": acts.peek,
@@ -368,16 +378,17 @@ function CardBody(p: {
   picks: Picks;
   ready: boolean;
   setPicks: React.Dispatch<React.SetStateAction<Picks>>;
-  onCommit: () => void;
+  onCommit: (picks?: Picks) => void;
   onSkip: () => void;
   onExpand: () => void;
   onPeek: () => void;
 }) {
   const { t } = useTranslation("now");
   const { d, setPicks } = p;
+  const quick = isQuickAsk(d);
   const actions = (
     <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Button onClick={p.onCommit} disabled={!p.ready} className="min-h-9">
+      <Button onClick={() => p.onCommit()} disabled={!p.ready} className="min-h-9">
         <IconCheck /> {t("sendPick")}{" "}
         <kbd className="hidden font-mono text-[11px] opacity-70 sm:inline">↵</kbd>
       </Button>
@@ -387,7 +398,7 @@ function CardBody(p: {
           {t("options", { count: d.questions.reduce((n, q) => n + q.question.options.length, 0) })}
         </Button>
       )}
-      <Button variant="ghost" onClick={p.onSkip} title={t("skipHint")}>
+      <Button variant="ghost" onClick={p.onSkip} title={t(d.reportId ? "skipAskHint" : "skipHint")}>
         <IconPlayerSkipForward /> {t("skip")}
       </Button>
       <Button variant="ghost" onClick={p.onPeek} className="ml-auto" title={t("peekHint")}>
@@ -408,7 +419,12 @@ function CardBody(p: {
   return (
     <>
       {d.context && (
-        <div className="mt-2 line-clamp-4 text-[13px] text-muted-foreground">
+        <div
+          className={cn(
+            "mt-2 text-[13px] text-muted-foreground",
+            d.reportId ? "max-h-60 overflow-y-auto overscroll-contain" : "line-clamp-4",
+          )}
+        >
           <ClarificationMarkdown variant="context">{d.context}</ClarificationMarkdown>
         </div>
       )}
@@ -419,7 +435,11 @@ function CardBody(p: {
             dq={dq}
             multi={d.questions.length > 1}
             pick={p.picks[dq.question.id]}
-            onPick={(pk) => setPicks((cur) => ({ ...cur, [dq.question.id]: pk }))}
+            onPick={(pk) => {
+              const next = { ...p.picks, [dq.question.id]: pk };
+              setPicks(next);
+              if (quick && pk.option && pk.text === undefined) p.onCommit(next);
+            }}
           />
         ))}
       </div>
@@ -574,7 +594,7 @@ export function DecisionCard(props: CardProps) {
       ) : (
         <CardBody
           d={d}
-          expanded={props.expanded}
+          expanded={props.expanded || hasBareOptions(d)}
           picks={cyc.picks}
           ready={cyc.ready}
           setPicks={setPicks}

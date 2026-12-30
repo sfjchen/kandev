@@ -7,6 +7,7 @@ import { archiveTask } from "@/lib/api/domains/kanban-api";
 import { queueMessage } from "@/lib/api/domains/queue-api";
 import { generateUUID } from "@/lib/uuid";
 import type { WorkflowStep } from "@/lib/types/http";
+import type { Report } from "./asks";
 import type { NowTask } from "./now-feed";
 
 type SidebarQueryPage = {
@@ -175,10 +176,16 @@ export async function fetchRecentChat(
 }
 
 /**
- * Reads the agent's newest chat reply in a session (its final report when the task is in review), or "" when the
- * last 30 messages hold none.
+ * Reads the agent's newest chat reply in a session (its final report when the task is in review) and whether the
+ * user wrote after it, or null when the last 30 messages hold no reply.
  */
-export async function fetchLastReport(sessionId: string, signal?: AbortSignal): Promise<string> {
+export async function fetchLastReport(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<Report | null> {
   const chat = await fetchRecentChat(sessionId, signal, 30);
-  return chat.filter((m) => m.author_type === "agent").pop()?.content ?? "";
+  const at = chat.findLastIndex((m) => m.author_type === "agent");
+  if (at < 0) return null;
+  const { id, content, created_at: createdAt } = chat[at];
+  return { id, content, createdAt, answered: at < chat.length - 1 };
 }

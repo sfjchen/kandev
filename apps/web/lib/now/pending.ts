@@ -30,16 +30,16 @@ export type PendingCounts = {
 };
 
 /**
- * Counts the header groups. Need you = a question, approval or block; cut off = stopped on an error or usage
+ * Counts the header groups. Need you = a question, approval, block or report ask; cut off = stopped on an error or usage
  * limit; on track = running or parked on a limit that retries by itself, plus running detached jobs.
  */
-export function pendingCounts(feed: NowFeed, jobs: Jobs | null): PendingCounts {
+export function pendingCounts(feed: NowFeed, jobs: Jobs | null, asks = 0): PendingCounts {
   const cutOff = feed.needs.filter((i) => i.reason === "failed").length;
   const waits = feed.running
     .map((i) => Date.parse(i.task.status_summary?.quota_wait?.deadline ?? ""))
     .filter((t) => !Number.isNaN(t));
   return {
-    needYou: feed.needs.length - cutOff,
+    needYou: feed.needs.length - cutOff + asks,
     cutOff,
     stuck: jobs?.stuck.length ?? 0,
     onTrack: feed.running.length + (jobs?.running.length ?? 0),
