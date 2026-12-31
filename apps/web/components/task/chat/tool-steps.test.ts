@@ -3,7 +3,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { Message } from "@/lib/types/http";
-import { filterToolSteps } from "./tool-steps";
+import type { TimelineRow } from "@/lib/types/session-timeline";
+import { filterToolSteps, hiddenTimelineRows } from "./tool-steps";
 
 /**
  * Builds a message in turn t1 with the given fields.
@@ -123,5 +124,79 @@ describe("filterToolSteps", () => {
     ];
     const view = { mode: "hide_all" as const, keep: null, activeTurnId: "t1" };
     expect(ids(filterToolSteps(run, view))).toEqual(["sub", "child", "ask", "old"]);
+  });
+});
+
+/**
+ * Builds a timeline message row.
+ */
+function row(m: Message): TimelineRow {
+  return { type: "message", id: m.id, turn_id: "t1", message: m };
+}
+
+/**
+ * Builds an activity group the server summed up.
+ */
+function group(id: string, over: Partial<{ failed: boolean; running: boolean }> = {}): TimelineRow {
+  return {
+    type: "activity_group",
+    id,
+    turn_id: "t1",
+    count: 2,
+    running: false,
+    failed: false,
+    cancelled: false,
+    fold_eligible: true,
+    latest_action: "tool_read",
+    last_id: `${id}-last`,
+    epoch: "e",
+    revision: "1",
+    ...over,
+  };
+}
+
+/**
+ * Builds the timeline fields the filter reads, with pending requests outside the rows.
+ */
+function timeline(rows: TimelineRow[], pending: Message[] = [], path?: string[]) {
+  const messages = [...rows.flatMap((r) => (r.type === "message" ? [r.message] : [])), ...pending];
+  return { rows, messages, readerMessages: messages, path };
+}
+
+describe("hiddenTimelineRows", () => {
+  const rows = [
+    row(msg("ask", { author_type: "user" })),
+    row(msg("note", {})),
+    group("ok"),
+    row(msg("why", {})),
+    group("bad", { failed: true }),
+    row(msg("answer", {})),
+  ];
+
+  it("hides nothing when showing all", () => {
+    expect([...hiddenTimelineRows(timeline(rows), { ...VIEW, mode: "all" })]).toEqual([]);
+  });
+
+  it("hides activity groups and the text before them, and keeps the answer", () => {
+    const hidden = hiddenTimelineRows(timeline(rows), { ...VIEW, mode: "hide_all" });
+    expect([...hidden].sort()).toEqual(["bad", "note", "ok", "why"]);
+  });
+
+  it("keeps a group with a failure when hiding successful steps", () => {
+    const hidden = hiddenTimelineRows(timeline(rows), { ...VIEW, mode: "hide_successful" });
+    expect([...hidden].sort()).toEqual(["note", "ok"]);
+  });
+
+  it("keeps the group a jump target sits in", () => {
+    const view = { mode: "hide_all" as const, keep: "read", activeTurnId: null };
+    expect(hiddenTimelineRows(timeline(rows, [], ["ok", "read"]), view).has("ok")).toBe(false);
+  });
+
+  it("keeps the running turn's text above a pending question, and hides it otherwise", () => {
+    const live = [row(msg("ask", { author_type: "user" })), row(msg("context", {}))];
+    const view = { mode: "hide_all" as const, keep: null, activeTurnId: "t1" };
+    const q = msg("q", { type: "clarification_request", metadata: { status: "pending" } });
+    expect([...hiddenTimelineRows(timeline(live, [q]), view)]).toEqual([]);
+    expect([...hiddenTimelineRows(timeline(live), view)]).toEqual(["context"]);
   });
 });

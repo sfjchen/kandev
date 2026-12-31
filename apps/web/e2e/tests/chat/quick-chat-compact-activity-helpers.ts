@@ -231,7 +231,7 @@ export function quickChatFailureInspection(phone: boolean) {
         await page.getByTestId("mobile-quick-chat-button").tap();
       } else {
         const modifier = process.platform === "darwin" ? "Meta" : "Control";
-        await page.keyboard.press(`${modifier}+Shift+q`);
+        await page.keyboard.press(`${modifier}+;`);
       }
       const dialog = page.getByRole("dialog", { name: "Quick Chat" });
       await expect(dialog).toBeVisible({ timeout: 15_000 });

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { sessionId as toSessionId, taskId as toTaskId, type Message } from "@/lib/types/http";
 import type { RenderItem } from "@/hooks/use-processed-messages";
+import type { TimelineRow } from "@/lib/types/session-timeline";
 import { copilotManagedPluginsWarningMessageId } from "@/lib/copilot-managed-plugins-warning";
 import { sessionNoticeMessageId } from "@/lib/session-notices";
 import {
@@ -167,6 +168,36 @@ describe("dividerCursorForRenderedItems", () => {
     const hiddenFirst = [makeMessage("h0"), ...raw];
     expect(dividerCursorForRenderedItems(hiddenFirst, items, "h0")).toBe("h0");
     expect(findUnreadDividerItemId(items, "h0")).toBe("m1");
+  });
+
+  it("maps a cursor inside a hidden activity group through the timeline's rows", () => {
+    const message = (m: Message): TimelineRow => ({
+      type: "message",
+      id: m.id,
+      turn_id: "t",
+      message: m,
+    });
+    const rows: TimelineRow[] = [
+      message(raw[0]),
+      {
+        type: "activity_group",
+        id: "g",
+        turn_id: "t",
+        count: 1,
+        running: false,
+        failed: false,
+        cancelled: false,
+        fold_eligible: true,
+        latest_action: "tool_read",
+        last_id: "tool-9",
+        epoch: "e",
+        revision: "1",
+      },
+      message(raw[2]),
+    ];
+    const cursor = dividerCursorForRenderedItems(raw, items, "tool-9", rows);
+    expect(cursor).toBe("m1");
+    expect(findUnreadDividerItemId(items, cursor)).toBe("m3");
   });
 
   it("returns no cursor when there is none", () => {

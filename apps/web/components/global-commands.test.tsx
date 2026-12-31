@@ -58,6 +58,7 @@ vi.mock("@/hooks/use-app-destinations", () => ({
   useStaticDestinations: () => mocks.destinations.map((destination) => ({ ...destination })),
 }));
 vi.mock("@/hooks/use-app-shortcuts", () => ({ useAppShortcuts: vi.fn() }));
+vi.mock("@/hooks/use-personal-shortcuts", () => ({ usePersonalShortcuts: vi.fn() }));
 vi.mock("@/hooks/use-keyboard-shortcut", () => ({
   useKeyboardShortcut: (...args: unknown[]) => mocks.keyboardShortcutCalls.push(args),
 }));

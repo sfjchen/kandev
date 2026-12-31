@@ -5,12 +5,14 @@
  * compaction notes. Both keep a tool call waiting on a person's approval, rich output and a jump target. Agent
  * text right before a hidden step is dropped, except a finished turn's last text, which is its answer. The running
  * turn's trailing text waits until the turn ends or something visible follows it, so interim text never shows
- * and then disappears.
+ * and then disappears. A chat read as a timeline carries its steps as activity groups the server summed up, which
+ * follow the same rules as 1 step each.
  */
 import { useMemo } from "react";
 import { useDockviewStore } from "@/lib/state/dockview-store";
 import { useToolSteps, type ToolSteps } from "@/components/theme/appearance";
 import type { Message, MessageType } from "@/lib/types/http";
+import type { GroupRow, SessionTimelineState } from "@/lib/types/session-timeline";
 import { normalizeToolCallStatus } from "@/lib/utils/tool-call-status";
 import { parsePermission } from "./messages/use-permission-handlers";
 import { isContextCompactionMessage, isRichOutputMessage, isSubagentMessage } from "./types";
@@ -73,15 +75,14 @@ function awaitedToolCallIds(sessionMessages: Message[]): Set<string> {
 }
 
 /**
- * Returns the messages the chat shows under the setting. "all" returns the same array. `sessionMessages` holds
- * the session's permission requests, which mark the tool calls waiting on a person.
+ * Returns the ids of the messages the setting hides. `sessionMessages` holds the session's permission requests, which
+ * mark the tool calls waiting on a person.
  */
-export function filterToolSteps(
+function hiddenIds(
   messages: Message[],
   { mode, keep, activeTurnId }: ToolStepsView,
-  sessionMessages: Message[] = messages,
-): Message[] {
-  if (mode === "all") return messages;
+  sessionMessages: Message[],
+): Set<string> {
   const awaiting = awaitedToolCallIds(sessionMessages);
   const hidden = new Set(
     messages.filter((m) => m.id !== keep && hidesStep(m, mode, awaiting)).map((m) => m.id),
@@ -96,7 +97,56 @@ export function filterToolSteps(
     const next = messages.slice(i + 1).find((n) => n.turn_id === m.turn_id);
     if (next ? hidden.has(next.id) : active) hidden.add(m.id);
   }
+  return hidden;
+}
+
+/**
+ * Returns the messages the chat shows under the setting. "all" returns the same array.
+ */
+export function filterToolSteps(
+  messages: Message[],
+  view: ToolStepsView,
+  sessionMessages: Message[] = messages,
+): Message[] {
+  if (view.mode === "all") return messages;
+  const hidden = hiddenIds(messages, view, sessionMessages);
   return hidden.size ? messages.filter((m) => !hidden.has(m.id)) : messages;
+}
+
+/**
+ * Stands in for an activity group as 1 tool call with the group's outcome, so the message rules apply to it.
+ */
+function groupStep(row: GroupRow, like: Message): Message {
+  const stopped = row.cancelled ? "cancelled" : "complete";
+  const status = row.failed ? "error" : stopped;
+  return {
+    ...like,
+    id: row.id,
+    turn_id: row.turn_id,
+    author_type: "agent",
+    type: "tool_call",
+    content: "",
+    metadata: { status },
+  };
+}
+
+/**
+ * Returns the timeline rows the setting hides, by row id. A jump target inside a group keeps its group visible.
+ */
+export function hiddenTimelineRows(
+  timeline: Pick<SessionTimelineState, "rows" | "messages" | "readerMessages" | "path">,
+  view: ToolStepsView,
+): ReadonlySet<string> {
+  const like = timeline.readerMessages[0];
+  if (view.mode === "all" || !like) return new Set();
+  const steps = timeline.rows.map((r) => (r.type === "message" ? r.message : groupStep(r, like)));
+  const { keep } = view;
+  const { path } = timeline;
+  const target = keep && path?.includes(keep) ? path[0] : keep;
+  // A pending request has no row. It counts as the newest one, so the text above it stays as its context.
+  const rowIds = new Set(steps.map((m) => m.id));
+  const pending = timeline.messages.filter((m) => !rowIds.has(m.id));
+  return hiddenIds([...steps, ...pending], { ...view, keep: target }, timeline.readerMessages);
 }
 
 /**

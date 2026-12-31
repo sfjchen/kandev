@@ -140,4 +140,19 @@ describe("useStableThreadOrder manual order", () => {
     rerender({ list: [...threads, thread("d"), thread("e")], manualOrder: dragged });
     expect(ids(result.current)).toEqual(["c", "a", "b", "e", "d"]);
   });
+
+  it("keeps a dragged order when a new match would re-sort the deck", () => {
+    const dragged = ["b", "a"];
+    const { result, rerender } = renderHook(
+      ({ ranked, manualOrder }) => {
+        const matches = ranked.map(thread);
+        const live = { workspaceId: "w", snapshots: {}, matches };
+        return useStableThreadOrder(matches, "k", { live, manualOrder });
+      },
+      { initialProps: { ranked: ["a", "b"], manualOrder: null as string[] | null } },
+    );
+    rerender({ ranked: ["a", "b"], manualOrder: dragged });
+    rerender({ ranked: ["c", "a", "b"], manualOrder: dragged });
+    expect(ids(result.current)).toEqual(["b", "a", "c"]);
+  });
 });

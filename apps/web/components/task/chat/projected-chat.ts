@@ -6,6 +6,7 @@ import { buildTodoItems, type RenderItem } from "@/hooks/use-processed-messages"
 import { isPassthroughSession } from "@/lib/session/is-passthrough-session";
 import type { Message } from "@/lib/types/http";
 import type { SessionTimelineState } from "@/lib/types/session-timeline";
+import { hiddenTimelineRows, useToolStepsView } from "./tool-steps";
 
 const EMPTY: Message[] = [];
 
@@ -101,6 +102,23 @@ export function useReaderTodos<T>(timeline: SessionTimelineState | undefined, lo
     [timeline],
   );
   return facts ?? loaded;
+}
+
+/**
+ * Returns the running turn, the timeline rows the "Agent steps" setting hides, and the timeline without them. The last
+ * 2 stay undefined for a chat read as raw messages, which filters its own.
+ */
+export function useVisibleTimeline(
+  timeline: SessionTimelineState | undefined,
+  activeTurnId: string | null,
+) {
+  const view = useToolStepsView(activeTurnId);
+  return useMemo(() => {
+    if (!timeline) return { activeTurnId };
+    const hiddenRows = hiddenTimelineRows(timeline, view);
+    const rows = timeline.rows.filter((row) => !hiddenRows.has(row.id));
+    return { activeTurnId, hiddenRows, timeline: { ...timeline, rows } };
+  }, [timeline, view, activeTurnId]);
 }
 
 export function useProjectedChatRows(items: RenderItem[], timeline?: SessionTimelineState) {

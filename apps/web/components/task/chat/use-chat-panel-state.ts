@@ -4,7 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAppStore } from "@/components/state-provider";
 import { useLayoutStore } from "@/lib/state/layout-store";
 import { useDockviewStore } from "@/lib/state/dockview-store";
-import { useNativeHistory, useProjectedChatRows, useReaderTodos } from "./projected-chat";
+import {
+  useNativeHistory,
+  useProjectedChatRows,
+  useReaderTodos,
+  useVisibleTimeline,
+} from "./projected-chat";
 import { useSessionState } from "@/hooks/domains/session/use-session-state";
 import {
   deriveSessionInputMode,
@@ -391,6 +396,7 @@ function useSessionData(
   const activeTurnId = useAppStore((state) =>
     resolvedSessionId ? (state.turns.activeBySession[resolvedSessionId] ?? null) : null,
   );
+  const steps = useVisibleTimeline(timeline, activeTurnId);
   const currentTurnId = useMemo(
     () => clarificationTurnIdForSession(session?.state, turns),
     [session?.state, turns],
@@ -426,7 +432,7 @@ function useSessionData(
     lastAgentError,
     currentTurnId,
     currentTurnCompleted,
-    activeTurnId,
+    steps,
     pendingAction: session?.pending_action,
     localStatusMessages,
     turnReplyOutcomes,
@@ -454,7 +460,7 @@ function useSessionData(
     retryHistory,
     ...processed,
     todoItems: useReaderTodos(timeline, processed.todoItems),
-    groupedItems: useProjectedChatRows(processed.groupedItems, timeline),
+    groupedItems: useProjectedChatRows(processed.groupedItems, steps.timeline),
     ...model,
     chatSubmitKey,
     agentCommands,

@@ -3,6 +3,7 @@ import { isFooterActionMessage } from "@/hooks/processed-message-filtering";
 import { isCopilotManagedPluginsWarningMessageId } from "@/lib/copilot-managed-plugins-warning";
 import { isSessionNoticeMessageId } from "@/lib/session-notices";
 import type { Message } from "@/lib/types/http";
+import type { TimelineRow } from "@/lib/types/session-timeline";
 
 /** The frontend-only placeholder use-processed-messages.ts injects for a
  *  session with no real messages. It never exists as a backend row, so it can
@@ -106,15 +107,24 @@ export function newestAcknowledgeableMessageId(messages: Message[]): string | nu
  * the divider then belongs after the newest rendered message at or before it.
  * A cursor with nothing rendered before it, or outside the loaded window,
  * passes through so findUnreadDividerItemId treats the window as unread.
+ * A cursor inside an activity group the transcript hides resolves through the
+ * timeline's rows, since the group's messages are not loaded.
  */
 export function dividerCursorForRenderedItems(
   messages: Message[],
   items: RenderItem[],
   cursor: string | null | undefined,
+  rows: readonly TimelineRow[] = [],
 ): string | null {
   if (!cursor) return null;
   const rendered = new Set(items.flatMap(renderItemMessageIds));
   if (rendered.has(cursor)) return cursor;
+  const groupIndex = rows.findIndex(
+    (row) =>
+      row.type === "activity_group" && (row.last_id === cursor || row.read_cursor === cursor),
+  );
+  const before = rows.slice(0, Math.max(0, groupIndex)).findLast((row) => rendered.has(row.id));
+  if (before) return before.id;
   const cursorIndex = messages.findIndex((message) => message.id === cursor);
   for (let i = cursorIndex - 1; i >= 0; i--) {
     if (rendered.has(messages[i].id)) return messages[i].id;

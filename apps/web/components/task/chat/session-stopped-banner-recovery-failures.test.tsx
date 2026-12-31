@@ -19,6 +19,13 @@ const mocks = vi.hoisted(() => ({
   executionRuntime: null as string | null,
 }));
 
+vi.mock("@/hooks/use-task-archive-confirm", () => ({
+  useTaskArchiveConfirm: () => ({ requestArchive: vi.fn(), isPending: false }),
+}));
+vi.mock("@/components/task/task-archive-confirm-flow", () => ({
+  TaskArchiveConfirmFlow: () => null,
+}));
+
 vi.mock("@/components/state-provider", () => ({
   useOptionalAppStoreApi: () => mocks,
   useAppStore: (selector: (state: unknown) => unknown) =>

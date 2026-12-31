@@ -97,6 +97,7 @@ export function ClarificationPanelSection({
   const { t } = useTranslation();
   const disclosure = useComposerDisclosureContext();
   const { isMobile } = useResponsiveBreakpoint();
+  const hostReservedHeightPx = isMobile ? PHONE_RESERVED_HEIGHT_PX : reservedHeightPx;
   const pendingId = pendingIdFromMessages(messages);
   const sizingState = useClarificationResizeState(pendingId);
   const [collapsed, setCollapsed] = useCollapsedForBundle(pendingId);
@@ -121,7 +122,7 @@ export function ClarificationPanelSection({
     reservedSiblingRefs,
     reservedHeightPx: disclosure?.clarificationAllocationRef
       ? (disclosure.clarificationReservedHeightPx ?? reservedHeightPx)
-      : Math.min(reservedHeightPx, isMobile ? PHONE_RESERVED_HEIGHT_PX : reservedHeightPx),
+      : hostReservedHeightPx,
     isPhone: isMobile,
     sizingState,
   });

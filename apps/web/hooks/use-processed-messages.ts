@@ -165,8 +165,13 @@ export type ProcessedMessagesOptions = {
   lastAgentError?: LastAgentError | null;
   currentTurnId?: string | null;
   currentTurnCompleted?: boolean;
-  /** The session's running turn, whose trailing agent text waits until the turn ends. */
-  activeTurnId?: string | null;
+  /** What the "Agent steps" setting hides; see useVisibleTimeline. */
+  steps?: {
+    /** The session's running turn, whose trailing agent text waits until the turn ends. */
+    activeTurnId: string | null;
+    /** Timeline rows to hide; without a timeline the messages decide. */
+    hiddenRows?: ReadonlySet<string>;
+  };
   pendingAction?: TaskPendingAction | null;
   /** Committed turn outcomes used to restore status rows after reload. */
   turnReplyOutcomes?: TurnReplyOutcome[];
@@ -326,14 +331,18 @@ function buildGroupedItemsForHook(args: {
   compactActivity?: boolean;
   regularMessages: Message[];
   toolSteps: ToolStepsView;
+  hiddenRows?: ReadonlySet<string>;
   allSessionMessages: Message[];
   resolvedSessionId: string | null;
   hasOlderMessages: boolean;
   lastAgentError?: LastAgentError | null;
 }): RenderItem[] {
+  const { hiddenRows } = args;
   return insertLastAgentErrorItem(
     buildGroupedRenderItems(
-      filterToolSteps(args.regularMessages, args.toolSteps, args.allSessionMessages),
+      hiddenRows
+        ? args.regularMessages.filter((m) => !hiddenRows.has(m.id))
+        : filterToolSteps(args.regularMessages, args.toolSteps, args.allSessionMessages),
       args.resolvedSessionId,
       {
         compactActivity: args.compactActivity,
@@ -635,10 +644,11 @@ function useGroupedRows(
   resolvedSessionId: string | null,
   options: ProcessedMessagesOptions,
 ) {
-  const toolSteps = useToolStepsView(options.activeTurnId ?? null);
+  const toolSteps = useToolStepsView(options.steps?.activeTurnId ?? null);
   return useMemo<RenderItem[]>(() => {
     return buildGroupedItemsForHook({
       toolSteps,
+      hiddenRows: options.steps?.hiddenRows,
       compactActivity: options.compactActivity,
       regularMessages: pairLocalCodexPolicyWarnings(regularMessages, options.localStatusMessages),
       allSessionMessages: messages,
@@ -649,6 +659,7 @@ function useGroupedRows(
   }, [
     regularMessages,
     toolSteps,
+    options.steps?.hiddenRows,
     resolvedSessionId,
     messages,
     options.compactActivity,

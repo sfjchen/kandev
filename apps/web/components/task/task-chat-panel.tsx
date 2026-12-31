@@ -804,12 +804,16 @@ function useUnreadDividerBeforeItemKey(
   groupedItems: RenderItem[],
   isInitialMessagesLoading: boolean,
 ) {
+  // Reads the timeline's own tail, since the transcript can hide its last activity group.
+  const timelineRows = useAppStore((state) =>
+    sessionId ? state.messages.timelineBySession?.[sessionId]?.rows : undefined,
+  );
   const latestMessageId = useMemo(() => {
-    const last = groupedItems.at(-1);
-    return last?.type === "turn_group" && last.projected
-      ? last.projected.last_id
+    const last = timelineRows?.at(-1);
+    return last?.type === "activity_group"
+      ? last.last_id
       : newestAcknowledgeableMessageId(messages);
-  }, [messages, groupedItems]);
+  }, [messages, timelineRows]);
   const dividerAnchor = useSessionReadTracking(
     sessionId,
     isVisible,
@@ -820,9 +824,9 @@ function useUnreadDividerBeforeItemKey(
     () =>
       findUnreadDividerItemId(
         groupedItems,
-        dividerCursorForRenderedItems(messages, groupedItems, dividerAnchor),
+        dividerCursorForRenderedItems(messages, groupedItems, dividerAnchor, timelineRows),
       ),
-    [messages, groupedItems, dividerAnchor],
+    [messages, groupedItems, dividerAnchor, timelineRows],
   );
 }
 
