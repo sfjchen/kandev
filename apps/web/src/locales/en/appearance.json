@@ -57,5 +57,22 @@
     "prev": "Previous task that needs you"
   },
   "showSteps": "Show agent steps",
-  "hideSteps": "Replies only"
+  "hideSteps": "Replies only",
+  "open": "Colors, font and style",
+  "openKeywords": "theme, palette, colors, font, corners, style, appearance, look, text size",
+  "font": "Font",
+  "fontHint": "The interface and chat font. Code keeps its own. Saved on this device.",
+  "fonts": {
+    "figtree": "Figtree",
+    "system": "System",
+    "geist": "Geist",
+    "serif": "Serif"
+  },
+  "corners": "Corners",
+  "cornersHint": "How round cards, buttons and boxes are. Saved on this device.",
+  "cornerNames": {
+    "sharp": "Sharp",
+    "default": "Soft",
+    "round": "Round"
+  }
 }

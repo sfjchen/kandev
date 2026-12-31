@@ -17,6 +17,10 @@ export const STORAGE_KEYS = {
   PALETTE: "kandev.settings.palette",
   /** Text size on this device: compact, default or large. */
   TEXT_SIZE: "kandev.settings.textSize",
+  /** Interface font on this device: figtree, system, geist or serif. */
+  FONT: "kandev.settings.font",
+  /** Corner rounding on this device: sharp, default or round. */
+  CORNERS: "kandev.settings.corners",
   /** Which agent steps the chat shows on this device: all, hide_successful or hide_all. */
   TOOL_STEPS: "kandev.settings.toolSteps",
 } as const;

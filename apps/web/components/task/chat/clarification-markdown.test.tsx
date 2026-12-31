@@ -2,6 +2,21 @@ import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ClarificationMarkdown } from "./clarification-markdown";
 
+it("shows a drafted message as a letter with Copy, except where it would nest buttons", () => {
+  const md = "Draft:\n\n```\nHi Ann,\n\nSee you.\n```";
+  const live = render(<ClarificationMarkdown variant="context">{md}</ClarificationMarkdown>);
+  const letter = live.container.querySelector("[data-testid=letter-block]");
+  expect(letter?.textContent).toBe("Hi Ann,\n\nSee you.");
+  expect(letter?.querySelector("button")).not.toBeNull();
+  const passive = render(
+    <ClarificationMarkdown variant="context" linkBehavior="passive">
+      {md}
+    </ClarificationMarkdown>,
+  );
+  expect(passive.container.querySelector("button")).toBeNull();
+  expect(passive.container.textContent).toContain("See you.");
+});
+
 describe("ClarificationMarkdown", () => {
   it("renders the approved inline marks and prompt lists", () => {
     const { container } = render(

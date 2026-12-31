@@ -3,6 +3,8 @@
 import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
+import { LetterBlock } from "@/components/shared/letter-block";
+import { isLetter } from "@/lib/markdown/letter";
 import { cn } from "@/lib/utils";
 
 const INLINE_ELEMENTS = ["strong", "em", "del", "code", "a", "br"];
@@ -50,7 +52,16 @@ function markdownComponents(linkBehavior: "interactive" | "passive"): Components
     ),
     code: ({ children, className }) => {
       const isBlock = className?.startsWith("language-") || String(children).includes("\n");
-      if (isBlock) return <span className="whitespace-pre-wrap">{children}</span>;
+      const text = String(children).replace(/\n$/, "");
+      // A passive card sits inside a button, which cannot hold the letter's own Copy button.
+      if (isBlock && linkBehavior === "interactive" && isLetter(text, className?.slice(9)))
+        return <LetterBlock text={text} />;
+      if (isBlock)
+        return (
+          <span className="my-2 block whitespace-pre-wrap rounded border border-foreground/10 bg-muted px-2 py-1.5 font-mono text-[0.9em] text-foreground">
+            {text}
+          </span>
+        );
       return (
         <code className="whitespace-pre-wrap break-words rounded border border-foreground/10 bg-muted px-1 py-0.5 font-mono text-[0.9em] text-foreground">
           {children}

@@ -66,3 +66,32 @@ it("keeps the card when the send fails, and hides it while a prompt is queued", 
   expect(result.current.decisions).toHaveLength(1);
   expect(mount({ queued_prompt_count: 1 }).result.current.decisions).toEqual([]);
 });
+
+it("shows a repeated task's asks 1 at a time, newest first, and never drops one unseen", async () => {
+  const run = (id: string, title = "Checkup") =>
+    ({
+      task: { id, title, primary_session_id: id, status_summary: {} },
+      repoId: "r",
+    }) as unknown as NowItem;
+  const items = [run("old"), run("new"), run("x", "Other")];
+  const at = (id: string, day: number) => ({
+    ...report,
+    id: `m-${id}`,
+    createdAt: `2026-12-${day}`,
+  });
+  const all = new Map([
+    ["old", at("old", 20)],
+    ["new", at("new", 27)],
+    ["x", at("x", 21)],
+  ]);
+  const { result } = renderHook(() => useReportAsks(items, all, vi.fn()));
+  expect(result.current.decisions.map((d) => [d.taskId, d.earlier])).toEqual([
+    ["x", 0],
+    ["new", 1],
+  ]);
+  await act(() => result.current.skip(result.current.decisions[1]));
+  expect(result.current.decisions.map((d) => [d.taskId, d.earlier])).toEqual([
+    ["old", 0],
+    ["x", 0],
+  ]);
+});

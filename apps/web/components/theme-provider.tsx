@@ -1,7 +1,13 @@
 "use client";
 
 import { AppThemeProvider, useTheme } from "@/components/theme/app-theme";
-import { applyAppearance, usePalette, useTextSize } from "@/components/theme/appearance";
+import {
+  applyAppearance,
+  useCorners,
+  useFont,
+  usePalette,
+  useTextSize,
+} from "@/components/theme/appearance";
 import { ReactNode, useEffect, useLayoutEffect } from "react";
 
 // fallbacks when the palette's --background is not readable yet
@@ -64,15 +70,17 @@ function MonacoThemeBridge() {
 }
 
 /**
- * Keeps the palette, light or dark mode and text size on <html> in step with the saved choices.
+ * Keeps the palette, light or dark mode, text size, font and corners on <html> in step with the saved choices.
  */
 function AppearanceSync() {
   const { resolvedTheme } = useTheme();
   const [palette] = usePalette();
-  const [size] = useTextSize();
+  const [textSize] = useTextSize();
+  const [font] = useFont();
+  const [corners] = useCorners();
   useLayoutEffect(
-    () => applyAppearance(palette, resolvedTheme, size),
-    [palette, resolvedTheme, size],
+    () => applyAppearance({ palette, mode: resolvedTheme, textSize, font, corners }),
+    [palette, resolvedTheme, textSize, font, corners],
   );
   return null;
 }

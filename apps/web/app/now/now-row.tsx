@@ -1,7 +1,8 @@
 /**
  * 1 row of the Now screen: status glyph, title, project chip, agent, reason and preview, age, the gist of a
  * finished agent's report, and the inline Reply / Done / Open actions. On wider screens review and running rows render as a single compact line, so
- * a long review queue fits on 1 screen; on phones and for rows that need me the details go on a 2nd line.
+ * a long review queue fits on 1 screen; on phones and for rows that need me the details go on a 2nd line, and on phones
+ * the buttons go under the text.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +10,7 @@ import {
   IconAlertTriangle,
   IconArrowBackUp,
   IconCheck,
+  IconChevronDown,
   IconClock,
   IconEye,
   IconHourglass,
@@ -115,6 +117,8 @@ type RowProps = {
   onPeek: () => void;
   /** Adds the task's chat to the Threads grid. */
   onGrid?: () => void;
+  /** Earlier runs of the same task folded behind this row, whether they show, and the toggle. */
+  repeats?: { count: number; unread: number; open: boolean; toggle: () => void };
 };
 
 /** Grows row buttons to a 44px target on touch screens. */
@@ -193,6 +197,30 @@ export function ReplyBox({
 }
 
 /**
+ * Renders the "+12 earlier" button that unfolds a repeated task's earlier runs.
+ */
+function RepeatsButton({ count, unread, open, toggle }: NonNullable<RowProps["repeats"]>) {
+  const { t } = useTranslation("now");
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={toggle}
+      className="mt-0.5 inline-flex h-6 shrink-0 max-sm:ml-7 items-center gap-1 rounded-full border px-2 text-[11px] tabular-nums text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground [@media(pointer:coarse)]:mt-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:px-3"
+    >
+      {t("earlierRuns", { count })}
+      {unread > 0 && (
+        <span aria-label={t("unread")} className="size-1.5 shrink-0 rounded-full bg-info" />
+      )}
+      <IconChevronDown
+        aria-hidden
+        className={cn("size-3 transition-transform duration-150", open && "rotate-180")}
+      />
+    </button>
+  );
+}
+
+/**
  * Renders the right-side action buttons, kept visible on touch screens and on focus.
  */
 function RowActions({
@@ -205,7 +233,7 @@ function RowActions({
 }: Pick<RowProps, "item" | "onDone" | "onDismiss" | "onToggleReply" | "replyOpen" | "onGrid">) {
   const { t } = useTranslation("now");
   return (
-    <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-data-[focused=true]:opacity-100">
+    <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition-opacity max-sm:ml-auto duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-data-[focused=true]:opacity-100">
       {canReply(item) && (
         <Button
           variant="ghost"
@@ -300,7 +328,7 @@ function RowMeta({
           {item.task.primary_agent_name.replace(/\s*\(.*\)$/, "")}
         </span>
       )}
-      {item.bucket === "needs" && (
+      {(item.bucket === "needs" || look === LOOK.failed) && (
         <span className={cn("shrink-0 text-[11px] font-medium", look.tone)}>{look.label}</span>
       )}
       {!hidePreview && (
@@ -390,7 +418,8 @@ function RowText({
  */
 export function NowRow(props: RowProps) {
   const { item, repoName, focused, replyOpen, now, onFocus } = props;
-  const look = LOOK[item.reason ?? "review"];
+  // A run that ended on an API error did no work, so it never reads as finished.
+  const look = LOOK[props.gist?.startsWith("API Error:") ? "failed" : (item.reason ?? "review")];
   const Icon = look.icon;
   const compact = item.bucket !== "needs" && !props.gist;
   const canDone = item.bucket === "review";
@@ -419,7 +448,7 @@ export function NowRow(props: RowProps) {
       />
       <SwipeHint side="left" />
       {canDone && <SwipeHint side="right" />}
-      <div className="flex translate-x-(--swipe-x,0px) items-start gap-3 transition-[translate] duration-200 ease-out group-data-swipe:transition-none motion-reduce:transition-none">
+      <div className="flex translate-x-(--swipe-x,0px) items-start gap-3 max-sm:flex-wrap max-sm:gap-y-1 transition-[translate] duration-200 ease-out group-data-swipe:transition-none motion-reduce:transition-none">
         <TaskLink
           taskId={item.task.id}
           onFocus={onFocus}
@@ -428,7 +457,7 @@ export function NowRow(props: RowProps) {
             e.preventDefault();
             props.onPeek();
           }}
-          className="flex min-w-0 flex-1 items-start gap-3 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          className="flex min-w-0 flex-1 items-start gap-3 rounded-sm outline-none max-sm:basis-full focus-visible:ring-2 focus-visible:ring-ring/40"
         >
           <Icon
             aria-hidden
@@ -447,6 +476,7 @@ export function NowRow(props: RowProps) {
             compact={compact}
           />
         </TaskLink>
+        {props.repeats && <RepeatsButton {...props.repeats} />}
         <RowActions {...props} />
       </div>
       {replyOpen && (

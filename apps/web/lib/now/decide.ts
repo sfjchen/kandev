@@ -3,6 +3,7 @@
  * each option's pros and cons, and the answers a 1-click pick sends. Pure functions only, so the cards and the
  * tests share 1 source of truth.
  */
+import { opening } from "./prose";
 import type { ClarificationInboxBundle } from "@/lib/types/clarification-inbox";
 import type {
   ClarificationAnswer,
@@ -34,6 +35,8 @@ export type Decision = {
   messages: Message[];
   /** Set when the card comes from a finished agent's report (see asks.ts): the message that holds the asks. */
   reportId?: string;
+  /** How many earlier runs of the same task also ask, each shown once the newer one is settled. */
+  earlier?: number;
 };
 
 /** An option's description split into pros, cons and plain notes. */
@@ -181,6 +184,13 @@ export function fullyRecommended(d: Decision): boolean {
 }
 
 /**
+ * Reports whether the agent gave no options at all, so the card is only an answer box.
+ */
+export function isOpenEnded(d: Decision): boolean {
+  return d.questions.every((q) => q.question.options.length === 0);
+}
+
+/**
  * Sorts cards oldest first, so the longest-blocked agent gets its answer first.
  */
 export function sortDecisions(ds: Decision[]): Decision[] {
@@ -188,16 +198,14 @@ export function sortDecisions(ds: Decision[]): Decision[] {
 }
 
 /**
- * Returns the gist of an agent's final report for a review card: its first paragraph, without Markdown marks, cut
- * to about 2 lines.
+ * Returns the gist of an agent's final report for a review card: its opening lines (see prose.ts), without Markdown
+ * marks, cut to about 2 lines.
  */
 export function reportGist(content: string, max = 220): string {
-  const para = (content ?? "").trim().split(/\n\s*\n/)[0] ?? "";
-  const plain = para
+  const plain = opening(content ?? "")
     .replace(/^#+\s*/gm, "")
     .replace(/\*\*|__|`/g, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/^\s*[-*]\s+/gm, "")
     .replace(/\s+/g, " ")
     .trim();
   return plain.length > max ? `${plain.slice(0, max - 1).trimEnd()}…` : plain;

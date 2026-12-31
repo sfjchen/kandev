@@ -14,6 +14,7 @@ import { useDismissed } from "@/hooks/domains/now/use-dismissed";
 import { useJobs, useQuota, useVendorAccounts } from "@/hooks/domains/now/use-meters";
 import { useDecisions } from "@/hooks/domains/now/use-decisions";
 import { useAllDecisions, useGists } from "@/hooks/domains/now/use-all-decisions";
+import { useReviewList } from "@/hooks/domains/now/use-review-list";
 import { useRowActions } from "@/hooks/domains/now/use-row-actions";
 import { getLocalStorage, setLocalStorage } from "@/lib/local-storage";
 import {
@@ -23,6 +24,7 @@ import {
   type Dismissed,
   type NowItem,
 } from "@/lib/now/now-feed";
+import type { RepeatGroup } from "@/lib/now/repeats";
 import type { QuotaAccount } from "@/lib/now/quota";
 import { pendingCounts, pendingLine } from "@/lib/now/pending";
 import { cn } from "@/lib/utils";
@@ -35,6 +37,7 @@ import {
   LoadingRows,
   UnfoldRow,
   BacklogBand,
+  ConfirmAll,
   DecisionsBand,
   GridAll,
   ReadDoneAll,
@@ -52,9 +55,6 @@ import { NowPeek, PeekSheet, useExpanded, usePeekState, useWide } from "./now-pe
 import { decisionNavId, type Decision } from "@/lib/now/decide";
 
 const FILTER_KEY = "kandev.now.repoFilter";
-/** How many finished tasks show before the rest fold behind 1 button. */
-const REVIEW_FOLD = 12;
-
 /**
  * Returns the current time, refreshed every 30 s so relative ages stay current.
  */
@@ -228,27 +228,6 @@ function useChips(
 }
 
 /**
- * Limits the review band to its newest rows until the user unfolds it. Returns the rows to show and how many are folded.
- */
-function useReviewFold(all: NowItem[]) {
-  const [open, setOpen] = useState(false);
-  // A fold that would hide a single row costs as much space as the row.
-  const folds = !open && all.length > REVIEW_FOLD + 1;
-  const review = useMemo(() => (folds ? all.slice(0, REVIEW_FOLD) : all), [folds, all]);
-  // The button goes away with the fold, so focus moves to the first row it uncovers.
-  const unfold = () => {
-    const first = all[review.length];
-    setOpen(true);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>(`li[data-task-id="${CSS.escape(first.task.id)}"] a`)
-        ?.focus(),
-    );
-  };
-  return { review, folded: all.length - review.length, unfold };
-}
-
-/**
  * Tracks the focused row by task id, so polls that reorder rows keep focus on the same task. When that task leaves
  * the list, focus stays at its last position. Returns the index, an index setter for j/k and an id setter.
  */
@@ -323,9 +302,7 @@ type ViewProps = {
   dec: ReturnType<typeof useDecisions>;
   dis: ReturnType<typeof useDismissed>;
   view: ReturnType<typeof buildNowFeed>;
-  review: NowItem[];
-  folded: number;
-  unfold: () => void;
+  review: ReturnType<typeof useReviewList>;
   dv: ReturnType<typeof useDecideView>;
   decisions: Decision[];
   asks: ReturnType<typeof useAllDecisions>["asks"];
@@ -350,12 +327,15 @@ type ViewProps = {
   expand: (id: string) => void;
 };
 
+type RowRepeats = React.ComponentProps<typeof NowRow>["repeats"];
+type RowFn = (item: NowItem, repeats?: RowRepeats) => React.ReactNode;
+
 /**
  * Returns the function that renders 1 task row with its actions wired to the view's handlers.
  */
 function rowRenderer(v: ViewProps, repoName: (repoId: string | null | undefined) => string | null) {
   const { acts, now } = v;
-  return (item: NowItem) => (
+  return (item: NowItem, repeats?: RowRepeats) => (
     <NowRow
       key={item.task.id}
       item={item}
@@ -372,14 +352,46 @@ function rowRenderer(v: ViewProps, repoName: (repoId: string | null | undefined)
       onFocus={() => v.setFocusId(item.task.id)}
       onPeek={() => v.pk.peek(item.task.id)}
       onGrid={() => v.acts.grid([item.task.id])}
+      repeats={repeats}
     />
+  );
+}
+
+/**
+ * Renders 1 review entry: the newest run, and when unfolded its earlier runs with a button that moves them all to
+ * Done.
+ */
+function ReviewGroup({ g, v, row }: { g: RepeatGroup; v: ViewProps; row: RowFn }) {
+  const { t } = useTranslation("now");
+  const count = g.earlier.length;
+  if (count === 0) return row(g.lead);
+  const open = v.review.isOpen(g);
+  const unread = g.earlier.filter((i) => i.unread).length;
+  return (
+    <>
+      {row(g.lead, { count, unread, open, toggle: () => v.review.toggle(g) })}
+      {open && (
+        <li className="ml-4 border-l pl-2">
+          <ul className="space-y-0.5">{g.earlier.map((i) => row(i))}</ul>
+          <div className="flex px-3 py-1">
+            <ConfirmAll
+              count={count}
+              label={t("doneEarlier", { count })}
+              ask={t(unread ? "doneEarlierUnreadAsk" : "doneEarlierAsk", { count, unread })}
+              confirm={t("doneConfirm")}
+              onConfirm={() => v.acts.doneMany(g.earlier)}
+            />
+          </div>
+        </li>
+      )}
+    </>
   );
 }
 
 /**
  * Renders the status column: AI accounts, stuck jobs and running agents.
  */
-function StatusColumn({ v, row }: { v: ViewProps; row: (item: NowItem) => React.ReactNode }) {
+function StatusColumn({ v, row }: { v: ViewProps; row: RowFn }) {
   const { t } = useTranslation("now");
   return (
     <>
@@ -391,7 +403,7 @@ function StatusColumn({ v, row }: { v: ViewProps; row: (item: NowItem) => React.
         count={v.view.running.length}
         action={<GridAll items={v.view.running} onOpen={v.acts.grid} />}
       >
-        {v.view.running.map(row)}
+        {v.view.running.map((i) => row(i))}
       </Band>
     </>
   );
@@ -433,7 +445,7 @@ function Queue({
   repoName,
 }: {
   v: ViewProps;
-  row: (item: NowItem) => React.ReactNode;
+  row: RowFn;
   repoName: (repoId: string | null | undefined) => string | null;
 }) {
   const { t } = useTranslation("now");
@@ -465,17 +477,19 @@ function Queue({
         tone="text-warning"
         action={<GridAll items={dv.needs} onOpen={v.acts.grid} />}
       >
-        {dv.needs.map(row)}
+        {dv.needs.map((i) => row(i))}
       </Band>
       <Band
         id="now-review"
         title={t("bandReview")}
-        count={view.review.length}
+        count={v.review.total}
         tone="text-info"
         action={<ReadDoneAll items={view.review} onDone={acts.doneMany} />}
       >
-        {v.review.map(row)}
-        {v.folded > 0 && <UnfoldRow count={v.folded} onClick={v.unfold} />}
+        {v.review.shown.map((g) => (
+          <ReviewGroup key={g.lead.task.id} g={g} v={v} row={row} />
+        ))}
+        {v.review.folded > 0 && <UnfoldRow count={v.review.folded} onClick={v.review.unfold} />}
       </Band>
       <BacklogBand
         items={view.backlog}
@@ -586,12 +600,12 @@ export function NowPageClient() {
     [feed.tasks, dis.dismissed],
   );
   const { reports, asks, decisions, view } = useAllDecisions(feed, base, all, dec.decisions);
-  const { review, folded, unfold } = useReviewFold(view.review);
-  const gists = useGists(review, reports);
-  const dv = useDecideView(decisions, view, review, feed.tasks, repoFilter);
+  const review = useReviewList(view.review);
+  const gists = useGists(review.leads, reports);
+  const dv = useDecideView(decisions, view, review.rows, feed.tasks, repoFilter);
   const { focus, focusedId, setFocus, setFocusId } = useRowFocus(dv.nav);
   const acts = useRowActions(feed);
-  const tiles = useTiles(dv.cards, dv.needs, view, decided, now);
+  const tiles = useTiles(dv.cards, dv.needs, view, { decided, now, review: review.total });
   useAttentionBadge(decisions.length + uncovered(all.needs, dec.decisions).length);
   const { dismiss, replyNext } = useListActions(
     dv.flat,
@@ -629,7 +643,8 @@ export function NowPageClient() {
   const subtitle =
     feed.status === "error"
       ? t("offline")
-      : pendingLine(pendingCounts(view, jobs, askCount)) || t("allQuiet");
+      : pendingLine({ ...pendingCounts(view, jobs, askCount), review: review.total }) ||
+        t("allQuiet");
   const v: ViewProps = {
     feed,
     now,
@@ -639,8 +654,6 @@ export function NowPageClient() {
     dis,
     view,
     review,
-    folded,
-    unfold,
     dv,
     decisions,
     asks,

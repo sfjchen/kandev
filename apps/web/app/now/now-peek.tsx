@@ -10,6 +10,7 @@ import { Button } from "@kandev/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@kandev/ui/sheet";
 import { ClarificationMarkdown } from "@/components/task/chat/clarification-markdown";
 import { decisionNavId, type Decision } from "@/lib/now/decide";
+import { asBullets } from "@/lib/now/prose";
 import type { NowItem, NowTask } from "@/lib/now/now-feed";
 import { PeekPane, type PeekTarget } from "./peek-pane";
 
@@ -189,7 +190,7 @@ export function NowPeek({ id, src, acts, now, onClose }: PeekProps) {
     <PeekPane key={target.taskId} target={target} now={now} onReply={reply} onClose={onClose}>
       {d?.context && (
         <div className="rounded-lg border bg-card px-3 py-2 text-[13px]">
-          <ClarificationMarkdown variant="context">{d.context}</ClarificationMarkdown>
+          <ClarificationMarkdown variant="context">{asBullets(d.context)}</ClarificationMarkdown>
         </div>
       )}
       {item && <RowPeekActions item={item} acts={acts} />}

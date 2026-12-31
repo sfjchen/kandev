@@ -17,6 +17,7 @@ import {
 import { themeReference } from "@/lib/theme/theme-resolver";
 import type { ThemeSelection } from "@/lib/theme/theme-types";
 import { toast } from "@/lib/toast/sonner";
+import { APPEARANCE_SETTINGS_HREF } from "@/lib/settings-discovery/catalog/preferences";
 import { linkToArchivedTasks } from "@/lib/links";
 import { useStaticDestinations } from "@/hooks/use-app-destinations";
 import { PALETTE_NAVIGATION_GROUP_KEY } from "@/lib/navigation/surface-policy";
@@ -235,6 +236,14 @@ export function GlobalCommands() {
         },
       },
       changeTheme,
+      {
+        id: "pref-appearance",
+        label: t("appearance:open"),
+        group: t("common:commandGroupPreferences"),
+        icon: <IconPalette className="size-3.5" />,
+        keywords: searchKeywords(t, "appearance:openKeywords"),
+        action: () => router.push(APPEARANCE_SETTINGS_HREF),
+      },
       buildThemeCommand(resolvedTheme, setTheme, t),
       quickChatCommand,
       configChatCommand,

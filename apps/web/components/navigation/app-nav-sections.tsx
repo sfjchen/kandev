@@ -6,6 +6,7 @@ import {
   IconActivity,
   IconAlertTriangle,
   IconMoon,
+  IconPalette,
   IconStethoscope,
   IconSun,
   IconLayoutList,
@@ -37,7 +38,10 @@ import { MobileSidebarLayoutNavigation } from "./mobile-sidebar-layout-navigatio
 import { useHasSavedSidebarLayout } from "@/hooks/domains/sidebar/use-sidebar-layout-navigation";
 import { useInOffice } from "@/hooks/use-in-office";
 import { MobileNewTaskRow } from "./mobile-new-task-row";
-import { SIDEBAR_LAYOUT_TAB_HREF } from "@/lib/settings-discovery/catalog/preferences";
+import {
+  APPEARANCE_SETTINGS_HREF,
+  SIDEBAR_LAYOUT_TAB_HREF,
+} from "@/lib/settings-discovery/catalog/preferences";
 
 /**
  * Overlay-backed rows in the shared nav block (Task views, Improve Kandev, Health issues).
@@ -253,6 +257,27 @@ function PrimaryNavSection({
   );
 }
 
+/**
+ * Links to the color, font and style choices in Settings.
+ */
+function AppearanceRow({ onNavigate, className }: { onNavigate: () => void; className: string }) {
+  const { t } = useTranslation();
+  return (
+    <Button
+      asChild
+      type="button"
+      variant="outline"
+      className={className}
+      data-testid="mobile-appearance-button"
+    >
+      <Link href={APPEARANCE_SETTINGS_HREF} onClick={onNavigate}>
+        <IconPalette className="h-4 w-4 shrink-0" />
+        {t("appearance:open")}
+      </Link>
+    </Button>
+  );
+}
+
 function UtilityNavSection({
   onNavigate,
   controls,
@@ -322,6 +347,7 @@ function UtilityNavSection({
         )}
         {t("sidebar:toggleTheme")}
       </Button>
+      <AppearanceRow onNavigate={onNavigate} className={utilityRowClass} />
       <Button
         type="button"
         variant="outline"

@@ -25,6 +25,7 @@ import { useLateClarificationMessage } from "@/hooks/use-late-clarification-mess
 import {
   cleanLabel,
   defaultPicks,
+  isOpenEnded,
   optionPoints,
   toAnswers,
   type Decision,
@@ -33,6 +34,7 @@ import {
 } from "@/lib/now/decide";
 import { hasBareOptions, isQuickAsk } from "@/lib/now/asks";
 import { shortAge } from "@/lib/now/now-feed";
+import { asBullets, layoutPrompt } from "@/lib/now/prose";
 import type {
   ClarificationAnswer,
   ClarificationOption,
@@ -132,7 +134,17 @@ function OptionButton({
 }
 
 /**
- * Renders 1 question: its prompt, the option grid and, when allowed, an "Other" field.
+ * Lays a question's prompt out ask first, without the "My pick - Label" its badge already says.
+ */
+function promptOf({ question: q, rec }: DecisionQuestion) {
+  return layoutPrompt(
+    q.prompt,
+    cleanLabel(q.options.find((o) => o.option_id === rec)?.label ?? ""),
+  );
+}
+
+/**
+ * Renders 1 question: what it asks, its facts as bullets, the option grid and, when allowed, an "Other" field.
  */
 function QuestionBlock({
   dq,
@@ -148,6 +160,7 @@ function QuestionBlock({
   const { t } = useTranslation("now");
   const q = dq.question;
   const answerLabel = q.options.length ? t("otherAnswer") : t("yourAnswer");
+  const { ask, facts } = promptOf(dq);
   return (
     <div className="space-y-2">
       {multi && q.title && (
@@ -155,21 +168,32 @@ function QuestionBlock({
           {q.title}
         </p>
       )}
-      <div className="text-sm">
-        <ClarificationMarkdown variant="block">{q.prompt}</ClarificationMarkdown>
+      <div className={cn("text-sm", facts.length > 0 && "font-medium")}>
+        <ClarificationMarkdown variant="block">{ask}</ClarificationMarkdown>
       </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {q.options.map((o, i) => (
-          <OptionButton
-            key={o.option_id}
-            opt={o}
-            n={i + 1}
-            rec={dq.rec === o.option_id}
-            selected={!pick?.text?.trim() && pick?.option === o.option_id}
-            onPick={() => onPick({ option: o.option_id })}
-          />
-        ))}
-      </div>
+      {facts.length > 0 && (
+        <ul className="list-disc space-y-1 pl-5 text-[13px] text-muted-foreground marker:text-muted-foreground">
+          {facts.map((f, i) => (
+            <li key={i}>
+              <ClarificationMarkdown variant="inline">{f}</ClarificationMarkdown>
+            </li>
+          ))}
+        </ul>
+      )}
+      {q.options.length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {q.options.map((o, i) => (
+            <OptionButton
+              key={o.option_id}
+              opt={o}
+              n={i + 1}
+              rec={dq.rec === o.option_id}
+              selected={!pick?.text?.trim() && pick?.option === o.option_id}
+              onPick={() => onPick({ option: o.option_id })}
+            />
+          ))}
+        </div>
+      )}
       {q.allow_custom_text !== false && (
         <Input
           value={pick?.text ?? ""}
@@ -355,6 +379,11 @@ function CardHeader({ d, repoName, now }: { d: Decision; repoName: string | null
           {t("questionCount", { count: d.questions.length })}
         </span>
       )}
+      {Boolean(d.earlier) && (
+        <span className="text-[11px] text-muted-foreground" title={t("earlierAsksHint")}>
+          {t("earlierAsks", { count: d.earlier })}
+        </span>
+      )}
       {d.detached && (
         <span
           className="inline-flex items-center gap-1 text-[11px] text-muted-foreground"
@@ -389,7 +418,7 @@ function CardBody(p: {
   const actions = (
     <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1">
       <Button onClick={() => p.onCommit()} disabled={!p.ready} className="min-h-9">
-        <IconCheck /> {t("sendPick")}{" "}
+        <IconCheck /> {t(isOpenEnded(d) ? "sendAnswer" : "sendPick")}{" "}
         <kbd className="hidden font-mono text-[11px] opacity-70 sm:inline">↵</kbd>
       </Button>
       {!p.expanded && (
@@ -410,7 +439,7 @@ function CardBody(p: {
     return (
       <>
         <p className="mt-2 line-clamp-2 text-sm">
-          {plainText(d.questions[0]?.question.prompt ?? "")}
+          {d.questions[0] ? plainText(promptOf(d.questions[0]).ask) : ""}
         </p>
         <PickLine d={d} picks={p.picks} />
         {actions}
@@ -425,7 +454,7 @@ function CardBody(p: {
             d.reportId ? "max-h-60 overflow-y-auto overscroll-contain" : "line-clamp-4",
           )}
         >
-          <ClarificationMarkdown variant="context">{d.context}</ClarificationMarkdown>
+          <ClarificationMarkdown variant="context">{asBullets(d.context)}</ClarificationMarkdown>
         </div>
       )}
       <div className="mt-3 space-y-4">
@@ -461,7 +490,7 @@ function PickLine({ d, picks }: { d: Decision; picks: Picks }) {
           q={q}
           rec={rec}
           pick={picks[q.id]}
-          noPick={t("noPick", { count: q.options.length })}
+          noPick={q.options.length ? t("noPick", { count: q.options.length }) : t("needsWords")}
         />
       ))}
     </ul>
@@ -594,7 +623,7 @@ export function DecisionCard(props: CardProps) {
       ) : (
         <CardBody
           d={d}
-          expanded={props.expanded || hasBareOptions(d)}
+          expanded={props.expanded || hasBareOptions(d) || isOpenEnded(d)}
           picks={cyc.picks}
           ready={cyc.ready}
           setPicks={setPicks}

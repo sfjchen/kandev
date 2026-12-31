@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { useRouter, usePathname } from "@/lib/routing/client-router";
 import {
   IconDots,
+  IconPalette,
   IconSettings,
   IconSparkles,
   IconStethoscope,
@@ -28,6 +29,7 @@ import { ReleaseNotesDialog } from "@/components/release-notes/release-notes-dia
 import { useAppStore } from "@/components/state-provider";
 import { useReleaseNotes } from "@/hooks/use-release-notes";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { APPEARANCE_SETTINGS_HREF } from "@/lib/settings-discovery/catalog/preferences";
 import { CurrentUserChip } from "./current-user-chip";
 import { linkToTask } from "@/lib/links";
 import { cn } from "@/lib/utils";
@@ -404,6 +406,14 @@ export function AppSidebarFooter({
         />
       )}
       <ThemeToggle className="size-7 [@media(pointer:coarse)]:size-11" />
+      <FooterIconButton
+        icon={IconPalette}
+        label={t("appearance:open")}
+        collapsed={collapsed}
+        href={APPEARANCE_SETTINGS_HREF}
+        current={pathname === APPEARANCE_SETTINGS_HREF}
+        testId="sidebar-appearance-button"
+      />
       <SidebarFooterMenu
         destinations={insightDestinations}
         collapsed={collapsed}

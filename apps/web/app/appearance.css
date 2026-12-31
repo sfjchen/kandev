@@ -1,5 +1,5 @@
 /*
- * Appearance rules shared by every palette (colors are in palettes.css): text size, selection color, dark-mode text
+ * Appearance rules shared by every palette (colors are in palettes.css): text size, font, corners, selection color, dark-mode text
  * rendering, 2-line sidebar task titles, the chat reading width and the user message fill.
  */
 
@@ -11,6 +11,37 @@ html[data-text-size="compact"] {
 html[data-text-size="large"] {
   font-size: 17px;
   --font-mono-size: 13px;
+}
+
+/* Fonts besides Figtree, the default. The bare selector paints the settings previews,
+   the :root one outranks the defaults in globals.css. */
+:root[data-font="system"],
+[data-font="system"] {
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", sans-serif, "NerdFontLocalGlyphs", "NerdFontBundledGlyphs";
+}
+:root[data-font="geist"],
+[data-font="geist"] {
+  --font-sans: var(--font-geist-sans);
+}
+:root[data-font="serif"],
+[data-font="serif"] {
+  --font-sans:
+    ui-serif, "New York", Charter, Georgia, serif, "NerdFontLocalGlyphs", "NerdFontBundledGlyphs";
+}
+
+/* Every rounded surface reads --radius, so 1 value sets them all. */
+:root[data-corners="sharp"],
+[data-corners="sharp"] {
+  --radius: 0.125rem;
+}
+:root[data-corners="default"],
+[data-corners="default"] {
+  --radius: 0.375rem;
+}
+:root[data-corners="round"],
+[data-corners="round"] {
+  --radius: 0.75rem;
 }
 
 /* Tints selected text with the palette's focus color instead of the browser's blue. */

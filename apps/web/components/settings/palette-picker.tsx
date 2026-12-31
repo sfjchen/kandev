@@ -1,5 +1,5 @@
 /**
- * Palette gallery, text size and agent steps controls for Settings > General > Appearance. Each palette card shows a small
+ * Palette gallery, font, corners, text size and agent steps controls for Settings > General > Appearance. Each palette card shows a small
  * mock of the Now screen in its light and dark colors, rendered with the real tokens, so what you pick is what the
  * app paints. Hovering a card previews it on the whole page; clicking keeps it.
  */
@@ -10,9 +10,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { SettingsRow } from "@/components/settings/settings-group";
 import { settingsControlClassName } from "@/components/settings/settings-control";
 import {
+  CORNERS,
+  FONTS,
   PALETTES,
   TEXT_SIZES,
   TOOL_STEPS,
+  useCorners,
+  useFont,
   usePalette,
   useTextSize,
   useToolSteps,
@@ -163,6 +167,88 @@ export function PalettePicker() {
         })}
       </div>
     </div>
+  );
+}
+
+/**
+ * Renders 1 style choice as buttons that each show their own look, so a pick is made by eye. A click applies it to the
+ * whole app at once.
+ */
+function LookRow<T extends string>({
+  label,
+  hint,
+  attr,
+  ids,
+  names,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  /** The data attribute that paints the look (see app/appearance.css). */
+  attr: "data-font" | "data-corners";
+  ids: readonly T[];
+  names: (id: T) => string;
+  value: T;
+  onChange: (id: T) => void;
+}) {
+  return (
+    <div className="space-y-2 py-3">
+      <div>
+        <div className="text-sm font-medium">{label}</div>
+        <div className="text-xs text-muted-foreground">{hint}</div>
+      </div>
+      <div role="group" aria-label={label} className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {ids.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={id === value}
+            onClick={() => onChange(id)}
+            {...{ [attr]: id }}
+            className={cn(
+              "flex min-h-11 items-center justify-between gap-2 border bg-card px-3 py-2 text-left text-sm transition-colors duration-150 [border-radius:var(--radius)] [font-family:var(--font-sans)]",
+              "hover:border-ring/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              id === value ? "border-ring ring-1 ring-ring/40" : "border-border",
+            )}
+          >
+            {names(id)}
+            {id === value && <IconCheck aria-hidden className="size-3.5 shrink-0" />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Renders the font and corner choices.
+ */
+export function StyleRows() {
+  const { t } = useTranslation("appearance");
+  const [font, setFont] = useFont();
+  const [corners, setCorners] = useCorners();
+  return (
+    <>
+      <LookRow
+        label={t("font")}
+        hint={t("fontHint")}
+        attr="data-font"
+        ids={FONTS}
+        names={(id) => t(`fonts.${id}`)}
+        value={font}
+        onChange={setFont}
+      />
+      <LookRow
+        label={t("corners")}
+        hint={t("cornersHint")}
+        attr="data-corners"
+        ids={CORNERS}
+        names={(id) => t(`cornerNames.${id}`)}
+        value={corners}
+        onChange={setCorners}
+      />
+    </>
   );
 }
 

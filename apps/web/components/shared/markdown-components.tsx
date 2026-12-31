@@ -23,12 +23,14 @@ import remarkGemoji from "remark-gemoji";
 import rehypeKatex from "rehype-katex";
 import { InlineCode } from "@/components/task/chat/messages/inline-code";
 import { CodeBlock } from "@/components/task/chat/messages/code-block";
+import { LetterBlock } from "@/components/shared/letter-block";
 import { MermaidBlock } from "@/components/shared/mermaid-block";
 import { ResizableMarkdownTable } from "@/components/shared/resizable-markdown-table";
 import { isMermaidContent } from "@/components/editors/tiptap/tiptap-mermaid-extension";
 import { usePanelActions } from "@/hooks/use-panel-actions";
 import { useAppStore } from "@/components/state-provider";
 import { getSessionWorkspacePath } from "@/lib/session-workspace-path";
+import { isLetter } from "@/lib/markdown/letter";
 import { remarkMathCompat } from "@/lib/markdown/remark-math-compat";
 import {
   buildMarkdownWorkspaceSourcePrefixes,
@@ -442,6 +444,7 @@ function MarkdownCode({ className, children }: MarkdownCodeProps) {
   if (isBlock && isMermaidContent(lang, content)) {
     return <MermaidBlock code={content} taskId={taskId} />;
   }
+  if (isBlock && isLetter(content, lang)) return <LetterBlock text={content} />;
   if (isBlock) {
     return <CodeBlock className={className}>{content}</CodeBlock>;
   }

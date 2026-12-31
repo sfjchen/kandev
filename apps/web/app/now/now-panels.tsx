@@ -56,19 +56,19 @@ export function StatTiles({ tiles }: { tiles: Tile[] }) {
   const go = (id: string) =>
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
-    <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 sm:gap-2">
+    <div className="grid grid-cols-5 gap-1 sm:gap-2">
       {tiles.map((t) => (
         <button
           key={t.label}
           type="button"
           onClick={() => go(t.id)}
-          className="flex min-h-14 min-w-0 flex-col items-start justify-between rounded-xl border bg-card px-2 py-1.5 text-left transition-colors duration-150 hover:bg-muted/40 sm:min-h-16 sm:px-3 sm:py-2"
+          className="flex min-h-12 min-w-0 flex-col items-start justify-between rounded-xl border bg-card px-1.5 py-1 text-left transition-colors duration-150 hover:bg-muted/40 sm:min-h-16 sm:px-3 sm:py-2"
         >
-          <span className="max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:text-[11px]">
+          <span className="max-w-full truncate text-[10px] font-semibold text-muted-foreground sm:text-[11px] sm:tracking-wide sm:uppercase">
             {t.label}
           </span>
           <span
-            className={cn("text-xl font-semibold tabular-nums leading-tight sm:text-2xl", t.tone)}
+            className={cn("text-lg font-semibold tabular-nums leading-tight sm:text-2xl", t.tone)}
           >
             {t.value}
           </span>
@@ -323,8 +323,7 @@ export function useTiles(
   cards: Decision[],
   needs: NowItem[],
   view: ReturnType<typeof buildNowFeed>,
-  decided: number,
-  now: number,
+  { decided, now, review }: { decided: number; now: number; review: number },
 ): Tile[] {
   const { t } = useTranslation("now");
   const waits = [...cards.map((d) => d.createdAt), ...needs.map((i) => i.since)].sort();
@@ -340,8 +339,8 @@ export function useTiles(
     {
       id: "now-review",
       label: t("tileReview"),
-      value: String(view.review.length),
-      hint: t("tileUnread", { count: unread }),
+      value: String(review),
+      hint: t("tileReviewHint", { total: view.review.length, unread }),
       tone: "text-info",
     },
     { id: "now-running", label: t("tileRunning"), value: String(view.running.length) },

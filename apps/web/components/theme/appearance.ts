@@ -1,13 +1,16 @@
 /**
- * Color palette, text size and chat step visibility for this device. Both live in localStorage, apply as data attributes on <html>
- * (data-palette with data-mode, and data-text-size), and are read before first paint by the script in index.html,
- * so the page never flashes the default colors. The palettes' colors are in app/palettes.css.
+ * Color palette, font, corners, text size and chat step visibility for this device. They live in localStorage, apply as
+ * data attributes on <html> (data-palette with data-mode, data-font, data-corners and data-text-size), and are read before first paint by the script in index.html,
+ * so the page never flashes the default colors. The palettes' colors are in app/palettes.css,
+ * the fonts and corners in app/appearance.css.
  */
 import { useSyncExternalStore } from "react";
 import { STORAGE_KEYS } from "@/lib/settings/constants";
 
 export type PaletteId = "claude" | "claude-code" | "paper" | "slate" | "t3" | "original";
 export type TextSize = "compact" | "default" | "large";
+export type Font = "figtree" | "system" | "geist" | "serif";
+export type Corners = "sharp" | "default" | "round";
 /** Which agent steps (tool calls, thinking, subagents, text between them) the chat shows. Replies only by default. */
 export type ToolSteps = "all" | "hide_successful" | "hide_all";
 
@@ -22,6 +25,8 @@ export const PALETTES: { id: PaletteId; recommended?: boolean }[] = [
 ];
 
 export const TEXT_SIZES: TextSize[] = ["compact", "default", "large"];
+export const FONTS: Font[] = ["figtree", "system", "geist", "serif"];
+export const CORNERS: Corners[] = ["sharp", "default", "round"];
 export const TOOL_STEPS: ToolSteps[] = ["all", "hide_successful", "hide_all"];
 
 export const DEFAULT_PALETTE: PaletteId = "claude";
@@ -56,53 +61,44 @@ function save(key: string, value: string) {
   window.dispatchEvent(new Event(CHANGE));
 }
 
+/**
+ * Returns 1 stored choice and a setter that saves it and repaints at once.
+ */
+function useChoice<T extends string>(
+  key: string,
+  allowed: readonly T[],
+  fallback: T,
+): [T, (id: T) => void] {
+  const id = useSyncExternalStore(
+    subscribe,
+    () => read(key, allowed, fallback),
+    () => fallback,
+  );
+  return [id, (next) => save(key, next)];
+}
+
 const PALETTE_IDS = PALETTES.map((p) => p.id);
 
-/**
- * Returns the stored palette and a setter that saves it and repaints at once.
- */
-export function usePalette(): [PaletteId, (id: PaletteId) => void] {
-  const id = useSyncExternalStore(
-    subscribe,
-    () => read(STORAGE_KEYS.PALETTE, PALETTE_IDS, DEFAULT_PALETTE),
-    () => DEFAULT_PALETTE,
-  );
-  return [id, (next) => save(STORAGE_KEYS.PALETTE, next)];
-}
+export const usePalette = () => useChoice(STORAGE_KEYS.PALETTE, PALETTE_IDS, DEFAULT_PALETTE);
+export const useTextSize = () => useChoice(STORAGE_KEYS.TEXT_SIZE, TEXT_SIZES, "default");
+export const useFont = () => useChoice(STORAGE_KEYS.FONT, FONTS, "figtree");
+export const useCorners = () => useChoice(STORAGE_KEYS.CORNERS, CORNERS, "default");
+/** Which agent steps the chat shows. */
+export const useToolSteps = () => useChoice(STORAGE_KEYS.TOOL_STEPS, TOOL_STEPS, "hide_all");
 
 /**
- * Returns the stored text size and a setter that saves it and repaints at once.
- */
-export function useTextSize(): [TextSize, (id: TextSize) => void] {
-  const id = useSyncExternalStore(
-    subscribe,
-    () => read(STORAGE_KEYS.TEXT_SIZE, TEXT_SIZES, "default"),
-    () => "default" as TextSize,
-  );
-  return [id, (next) => save(STORAGE_KEYS.TEXT_SIZE, next)];
-}
-
-/**
- * Returns which agent steps the chat shows and a setter that saves it and re-renders every chat at once.
- */
-export function useToolSteps(): [ToolSteps, (id: ToolSteps) => void] {
-  const id = useSyncExternalStore(
-    subscribe,
-    () => read(STORAGE_KEYS.TOOL_STEPS, TOOL_STEPS, "hide_all"),
-    () => "hide_all" as ToolSteps,
-  );
-  return [id, (next) => save(STORAGE_KEYS.TOOL_STEPS, next)];
-}
-
-/**
- * Puts the palette, light or dark mode and text size on <html>, and points the browser and iOS status bar color
+ * Puts the palette, light or dark mode, text size, font and corners on <html>, and points the browser and iOS status bar color
  * at the palette's page background.
  */
-export function applyAppearance(palette: PaletteId, mode: "light" | "dark", size: TextSize) {
+export function applyAppearance(look: {
+  palette: PaletteId;
+  mode: "light" | "dark";
+  textSize: TextSize;
+  font: Font;
+  corners: Corners;
+}) {
   const root = document.documentElement;
-  root.dataset.palette = palette;
-  root.dataset.mode = mode;
-  root.dataset.textSize = size;
+  Object.assign(root.dataset, look);
   const bg = getComputedStyle(root).getPropertyValue("--background").trim();
   if (!bg) return;
   for (const meta of document.head.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {

@@ -58,7 +58,6 @@
   "tileOldest": "oldest {{age}}",
   "tileNone": "nothing waiting",
   "tileReview": "Review",
-  "tileUnread": "{{count}} unread",
   "tileRunning": "Running",
   "tileDecided": "Decided",
   "tileToday": "today, from Now",
@@ -113,5 +112,19 @@
   "gridHint": "Open in grid (side by side with other chats)",
   "gridAll_one": "Grid {{count}}",
   "gridAll_other": "Grid all {{count}}",
-  "gridAllHint": "Open these chats side by side in the Threads grid"
+  "gridAllHint": "Open these chats side by side in the Threads grid",
+  "sendAnswer": "Send answer",
+  "needsWords": "Needs an answer in your words",
+  "earlierAsks_one": "{{count}} earlier ask behind it",
+  "earlierAsks_other": "{{count}} earlier asks behind it",
+  "earlierAsksHint": "Earlier runs of this task asked too. Each shows here once you answer or skip this one.",
+  "earlierRuns_one": "+{{count}} earlier",
+  "earlierRuns_other": "+{{count}} earlier",
+  "doneEarlier_one": "Done {{count}} earlier",
+  "doneEarlier_other": "Done {{count}} earlier",
+  "doneEarlierAsk_one": "Move {{count}} earlier run to Done?",
+  "doneEarlierAsk_other": "Move all {{count}} earlier runs to Done?",
+  "tileReviewHint": "{{total}} tasks, {{unread}} unread",
+  "doneEarlierUnreadAsk_one": "Move {{count}} earlier run to Done? {{unread}} unread.",
+  "doneEarlierUnreadAsk_other": "Move all {{count}} earlier runs to Done? {{unread}} unread."
 }
